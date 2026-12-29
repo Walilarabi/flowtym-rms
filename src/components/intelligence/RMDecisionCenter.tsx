@@ -3,7 +3,7 @@ import {
   ArrowDownRight, ArrowUpRight, CheckCircle2, ChevronDown, ChevronRight, Edit3, History, Minus, RefreshCw, Search, XCircle,
 } from 'lucide-react';
 import { Hotel, EventItem } from '../../types';
-import { useAuth } from '../../auth/AuthProvider';
+import { canManageHotel, useAuth } from '../../auth/AuthProvider';
 import { getHotelRecommendations, submitRevenueDecision } from '../../services/revenueApiClient';
 import {
   decisionActionLabel, decisionReasonLabel, demandLevelLabel, describeSignals, DIRECTION_LABELS, humanizeEngineText,
@@ -60,7 +60,6 @@ type StatusFilter = 'pending' | 'blocked' | 'decided' | 'all';
 type DirectionFilter = 'all' | 'up' | 'down' | 'hold';
 
 const DATES_PER_PAGE = 14;
-const MANAGER_ROLES = ['super_admin', 'admin', 'revenue_manager'];
 
 const money = (value: number | null | undefined, currency = 'EUR') =>
   value == null || !Number.isFinite(Number(value))
@@ -91,7 +90,7 @@ interface RMDecisionCenterProps {
 
 export const RMDecisionCenter: React.FC<RMDecisionCenterProps> = ({ hotel, events, onSelectEvent, onShowToast }) => {
   const { supabase, user } = useAuth();
-  const canDecide = MANAGER_ROLES.includes(user?.role ?? '');
+  const canDecide = canManageHotel(user, hotel.id);
   const [recommendations, setRecommendations] = useState<RecommendationRow[]>([]);
   const [auditRows, setAuditRows] = useState<DecisionAuditRow[]>([]);
   const [loading, setLoading] = useState(true);

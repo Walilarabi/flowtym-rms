@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Database, Loader2, RefreshCw, TrendingUp } from 'lucide-react';
 import { Area, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Hotel, EventItem } from '../../types';
-import { useAuth } from '../../auth/AuthProvider';
+import { canManageHotel, useAuth } from '../../auth/AuthProvider';
 import { generateBaselineForecast, getHotelForecasts } from '../../services/revenueApiClient';
 import { calculateOccupancyPct } from '../../domain/revenueMetrics';
 import { readAllPages, truncatedReadMessage } from '../../../supabase/functions/revenue-api/_shared/pagedRead.ts';
@@ -30,7 +30,6 @@ type ForecastRow = {
 type OtbRow = { stay_date: string; snapshot_at: string; rooms_otb: number | null; room_type_id: string | null };
 
 const HORIZON_DAYS = 60;
-const MANAGER_ROLES = ['super_admin', 'admin', 'revenue_manager'];
 
 // Libellés métier des modèles de référence calculés par l'Edge Function (forecastingIsBaselineOnly).
 const MODEL_LABELS: Record<string, { label: string; help: string }> = {
@@ -61,7 +60,7 @@ export const DemandForecastView: React.FC<DemandForecastViewProps> = ({ hotel, o
   const [computing, setComputing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const canCompute = !!user && MANAGER_ROLES.includes(user.role);
+  const canCompute = canManageHotel(user, hotel?.id);
   const currency = hotel?.currency || 'EUR';
 
   const range = useMemo(() => {

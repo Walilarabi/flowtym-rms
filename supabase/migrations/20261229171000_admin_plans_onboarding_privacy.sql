@@ -154,7 +154,7 @@ begin
   perform 1 from public.organizations where id = p_organization_id for no key update;
   if not exists (select 1 from public.saas_plans where code = p_plan_code and is_active) then raise exception 'PLAN_UNKNOWN' using errcode = '22023'; end if;
   select * into v_before from public.organization_subscriptions where organization_id = p_organization_id for update;
-  if coalesce(v_before.version, 0) <> coalesce(p_expected_version, 0) then raise exception 'VERSION_CONFLICT' using errcode = '40001'; end if;
+  if coalesce(v_before.version, 0) <> coalesce(p_expected_version, 0) then raise exception 'VERSION_CONFLICT' using errcode = 'P0001'; end if;
   insert into public.organization_subscriptions as s (organization_id, plan_code, status, trial_started_on, trial_ends_on, updated_by)
   values (p_organization_id, p_plan_code, p_status, p_trial_started_on, p_trial_ends_on, (select auth.uid()))
   on conflict (organization_id) do update set plan_code = excluded.plan_code, status = excluded.status, trial_started_on = excluded.trial_started_on,
@@ -248,7 +248,7 @@ begin
   select * into b from public.hotels where id = p_hotel_id for update;
   if not found or not flowtym_private.can_manage_hotel(b.id, b.organization_id) then raise exception 'HOTEL_SCOPE_FORBIDDEN' using errcode = '42501'; end if;
   perform flowtym_private.check_hotel_fields(f);
-  if p_expected_updated_at is distinct from b.updated_at then raise exception 'VERSION_CONFLICT' using errcode = '40001'; end if;
+  if p_expected_updated_at is distinct from b.updated_at then raise exception 'VERSION_CONFLICT' using errcode = 'P0001'; end if;
   update public.hotels h set
     name = case when f ? 'name' then btrim(f->>'name') else h.name end,
     city = case when f ? 'city' then btrim(f->>'city') else h.city end,
@@ -340,7 +340,7 @@ begin
     end if;
   end loop;
   select * into v from public.hotel_onboarding where hotel_id = p_hotel_id for update;
-  if coalesce(v.version, 0) <> coalesce(p_expected_version, 0) then raise exception 'VERSION_CONFLICT' using errcode = '40001'; end if;
+  if coalesce(v.version, 0) <> coalesce(p_expected_version, 0) then raise exception 'VERSION_CONFLICT' using errcode = 'P0001'; end if;
   insert into public.hotel_onboarding as o (hotel_id, organization_id, current_step, not_applicable, declared_sources, updated_by)
   values (p_hotel_id, v_org, p_step, coalesce(p_not_applicable, '{}'::jsonb), coalesce(p_declared_sources, '[]'::jsonb), (select auth.uid()))
   on conflict (hotel_id) do update set current_step = excluded.current_step, not_applicable = excluded.not_applicable,

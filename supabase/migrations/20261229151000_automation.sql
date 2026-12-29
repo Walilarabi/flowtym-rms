@@ -63,12 +63,13 @@ create index hotel_automation_runs_hotel_idx on public.hotel_automation_runs (ho
 create index hotel_automation_runs_org_idx on public.hotel_automation_runs (organization_id);
 create index hotel_automation_runs_actor_idx on public.hotel_automation_runs (actor_user_id);
 
+create unique index if not exists daily_rate_intelligence_id_hotel_org_uidx on public.daily_rate_intelligence (id, hotel_id, organization_id);
 create table public.hotel_automation_run_items (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null,
   hotel_id uuid not null,
   run_id uuid not null,
-  recommendation_id uuid references public.daily_rate_intelligence(id) on delete set null,
+  recommendation_id uuid,
   room_type_id uuid not null,
   rate_plan_id uuid not null,
   stay_date date not null,
@@ -80,6 +81,7 @@ create table public.hotel_automation_run_items (
   -- Relecture du canal simulé après écriture.
   channel_rate_after numeric(12,2),
   reconciliation text not null check (reconciliation in ('not_applicable','matched','mismatch','rolled_back')),
+  foreign key (recommendation_id, hotel_id, organization_id) references public.daily_rate_intelligence(id, hotel_id, organization_id) on delete set null (recommendation_id),
   foreign key (run_id, hotel_id, organization_id) references public.hotel_automation_runs(id, hotel_id, organization_id) on delete cascade,
   foreign key (room_type_id, hotel_id, organization_id) references public.hotel_room_types(id, hotel_id, organization_id) on delete cascade,
   foreign key (rate_plan_id, hotel_id, organization_id) references public.hotel_rate_plans(id, hotel_id, organization_id) on delete cascade

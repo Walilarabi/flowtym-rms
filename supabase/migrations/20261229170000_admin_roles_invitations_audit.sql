@@ -294,7 +294,7 @@ begin
   if p_role is null or p_role not in ('admin','revenue_manager','gm','analyst','integration') then
     raise exception 'ROLE_NOT_ASSIGNABLE' using errcode = '22023';
   end if;
-  if p_expected_role is distinct from v.role then raise exception 'VERSION_CONFLICT' using errcode = '40001'; end if;
+  if p_expected_role is distinct from v.role then raise exception 'VERSION_CONFLICT' using errcode = 'P0001'; end if;
   if p_role = v.role then return jsonb_build_object('role', v.role, 'changed', false); end if;
   if v.role = 'admin' and v.deactivated_at is null then perform flowtym_private.assert_not_last_admin(p_organization_id, p_user_id); end if;
   update public.users set role = p_role, updated_at = now() where id = p_user_id;

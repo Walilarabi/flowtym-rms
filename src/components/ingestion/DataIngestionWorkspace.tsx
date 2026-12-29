@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Download, FileSpreadsheet, History, PencilLine, Workflow } from 'lucide-react';
 import type { Hotel } from '../../types';
-import { useAuth } from '../../auth/AuthProvider';
+import { canManageHotel, useAuth } from '../../auth/AuthProvider';
 import { IngestionSchemaMissingError, MANUAL_INGESTION_MIGRATION, loadIngestionHotel, type IngestionHotel } from '../../services/manualIngestionRepository';
 import { HotelDataExcelUploadSection } from '../sources/HotelDataExcelUploadSection';
-import { MANAGER_ROLES, cardClass } from '../planning/planningUi';
+import { cardClass } from '../planning/planningUi';
 import { FileImportWizard } from './FileImportWizard';
 import { DataExportPanel } from './DataExportPanel';
 import { ManualEntryPanel } from './ManualEntryPanel';
@@ -25,7 +25,7 @@ interface Props {
  */
 export const DataIngestionWorkspace: React.FC<Props> = ({ hotel, onShowToast, onNavigateToPricing, onGoToPlanning }) => {
   const { supabase, user } = useAuth();
-  const canEdit = !!user && MANAGER_ROLES.includes(user.role);
+  const canEdit = canManageHotel(user, hotel?.id);
   const [tab, setTab] = useState<Tab>('file');
   const [dbHotel, setDbHotel] = useState<IngestionHotel | null>(null);
   const [error, setError] = useState<string | null>(null);

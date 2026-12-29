@@ -9,7 +9,7 @@ import { PricingConfigForm } from './PricingConfigForm';
 type DbHotel = {
   id: string; organization_id: string; name: string; city: string; country: string; address: string | null; lat: number | null; lng: number | null; stars: number | null;
   room_count: number | null; currency: string; timezone: string; main_radius_km: number; extended_radius_km: number; rate_floor: number | null;
-  rate_ceiling: number | null; max_rate_change_pct: number | null; is_active: boolean;
+  rate_ceiling: number | null; max_rate_change_pct: number | null; is_active: boolean; updated_at: string;
 };
 type Competitor = {
   id: string; competitor_name: string; address: string | null; stars: number | null;
@@ -92,7 +92,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ selectedHotelId, onS
     setLoading(true); setError(null);
     try {
       const { data: hotelRows, error: hotelError } = await supabase.from('hotels')
-        .select('id,organization_id,name,city,country,address,lat,lng,stars,room_count,currency,timezone,main_radius_km,extended_radius_km,rate_floor,rate_ceiling,max_rate_change_pct,is_active')
+        .select('id,organization_id,name,city,country,address,lat,lng,stars,room_count,currency,timezone,main_radius_km,extended_radius_km,rate_floor,rate_ceiling,max_rate_change_pct,is_active,updated_at')
         .eq('is_active', true).order('name');
       if (hotelError) throw hotelError;
       const rows = (hotelRows ?? []) as DbHotel[];
@@ -208,16 +208,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ selectedHotelId, onS
     if (roomCount !== null && (!Number.isInteger(roomCount) || roomCount < 1 || roomCount > 10000)) {
       setError("Le nombre de chambres doit être un entier compris entre 1 et 10 000."); return;
     }
-    const beforeState = { name: activeHotel.name, city: activeHotel.city, country: activeHotel.country, address: activeHotel.address, stars: activeHotel.stars, room_count: activeHotel.room_count };
     const afterState = {
       name: hotelProfileForm.name.trim(), city: hotelProfileForm.city.trim(), country: hotelProfileForm.country.trim(),
-      address: hotelProfileForm.address.trim() || null, stars, room_count: roomCount, updated_at: new Date().toISOString(),
+      address: hotelProfileForm.address.trim() || null, stars, room_count: roomCount,
     };
     setSaving(true); setError(null);
     try {
-      const { error: updateError } = await supabase.from('hotels').update(afterState).eq('id', hotelId).eq('organization_id', activeHotel.organization_id);
-      if (updateError) throw updateError;
-      await logSettingsChange('hotel_profile_updated', 'hotel', beforeState, afterState);
+      // Écriture contrôlée et journalisée côté base ; une mise à jour directe serait refusée par la RLS.
+      const { error: updateError } = await supabase.rpc('update_hotel_profile', { p_hotel_id: hotelId, p_fields: afterState, p_expected_updated_at: activeHotel.updated_at, p_reason: 'Écran Paramètres' });
+      if (updateError) throw new Error(updateError.message.includes('VERSION_CONFLICT') ? 'La fiche a été modifiée entre-temps : rechargez la page.' : updateError.message);
       onShowToast?.('Fiche établissement enregistrée dans Supabase.');
       await load(hotelId);
     } catch (e: any) { setError(e?.message || "Impossible d'enregistrer la fiche établissement."); }
@@ -391,9 +390,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ selectedHotelId, onS
     }
     setSavingRadius(true); setError(null);
     try {
-      const { error: updateError } = await supabase.from('hotels')
-        .update({ main_radius_km: main, extended_radius_km: extended })
-        .eq('id', hotelId);
+      const { error: updateError } = await supabase.rpc('set_hotel_event_radii', { p_hotel_id: hotelId, p_main: main, p_extended: extended });
       if (updateError) throw updateError;
       onShowToast?.('Périmètres géographiques enregistrés.');
       await load();

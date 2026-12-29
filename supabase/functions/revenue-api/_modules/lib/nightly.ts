@@ -126,7 +126,7 @@ export async function loadNightlyPosition(
       const isPast = date < today, p = past.get(date), raw = pastRaw.get(date), b = booked.get(date);
       const l = ly.get(shiftDate(date, -364));
       const lead = daysBetween(today, date);
-      const near = isPast ? null : (snaps.get(shiftDate(date, -364)) ?? [])
+      const near = isPast ? null : (snaps.get(shiftDate(date, -364)) ?? []).filter((s) => num(s.rooms_booked_otb) !== null)
         .map((s) => ({ s, gap: Math.abs(Number(s.days_before_arrival) - lead) }))
         .filter((x) => x.gap <= Math.max(2, lead * 0.15)).sort((x, y) => x.gap - y.gap)[0]?.s;
       const delta = (m: ReturnType<typeof back>, f: "roomNightsOtb" | "roomRevenueNet") => {
@@ -178,7 +178,7 @@ export async function loadDemandForecast(
     ]);
     const history: HistoryNight[] = summarizeRealisedHistory(rows, { asOf: `${today}T00:00:00Z`, startDate: shiftDate(today, -1100), endDate: shiftDate(today, -1) })
       .daily.map((d) => ({ date: d.stayDate, sold: d.roomNightsSold, capacity: d.availableRoomNights, revenue: d.roomRevenueNet }));
-    const pickup: PickupObservation[] = snaps.map((s) => ({ arrivalDate: s.arrival_date, leadDays: Number(s.days_before_arrival), rooms: Number(s.rooms_booked_otb) }));
+    const pickup: PickupObservation[] = snaps.filter((s) => num(s.rooms_booked_otb) !== null).map((s) => ({ arrivalDate: s.arrival_date, leadDays: Number(s.days_before_arrival), rooms: Number(s.rooms_booked_otb) }));
     const nights = pos.value.nights;
     return { ok: true, position: pos.value, value: forecastDemand({
       originDate: today, from: start, to, history, pickup,

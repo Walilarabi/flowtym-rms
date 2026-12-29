@@ -68,6 +68,7 @@ const MISSING_REASON_LABELS: Record<string, string> = {
 };
 
 const SKIP_REASON_LABELS: Record<string, string> = {
+  current_rate_outside_strategy_bounds: "le tarif actuel est hors des bornes de la stratégie active",
   base_rate_observation_missing_or_unavailable: "tarif BAR actuel absent ou fermé à la vente",
   stale_base_rate_observation: "tarif BAR actuel trop ancien",
   current_rate_outside_configured_bounds: "tarif actuel hors du plancher ou du plafond paramétrés",

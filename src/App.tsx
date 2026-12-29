@@ -149,6 +149,8 @@ export default function App() {
   // Proposals State (Score RM 30 à 59)
   const [proposals, setProposals] = useState<EventProposal[]>([]);
 
+  const [hotelsLoadFailed, setHotelsLoadFailed] = useState(false);
+  const [hotelsReload, setHotelsReload] = useState(0);
   useEffect(() => {
     let active = true;
     const loadAccessibleHotels = async () => {
@@ -188,6 +190,7 @@ export default function App() {
         }));
         if (!active) return;
         setHotels(rows);
+        setHotelsLoadFailed(false);
         if (rows.length === 0) {
           setHotelsError('Aucun hôtel actif accessible dans Supabase. Faites initialiser l’établissement et ses droits avant d’utiliser le RMS.');
           return;
@@ -199,6 +202,7 @@ export default function App() {
             : rows[0].id,
         }));
       } catch (error) {
+        if (active) setHotelsLoadFailed(true);
         if (active) setHotelsError(error instanceof Error ? error.message : 'Impossible de charger les hôtels depuis Supabase.');
       } finally {
         if (active) setHotelsLoading(false);
@@ -206,7 +210,7 @@ export default function App() {
     };
     void loadAccessibleHotels();
     return () => { active = false; };
-  }, [supabase, user?.id]);
+  }, [supabase, user?.id, hotelsReload]);
 
   // View switch: 'calendar' vs 'table' (default to 'table' so Table View is immediately active)
   const [viewMode, setViewMode] = useState<'calendar' | 'table'>('table');
@@ -686,21 +690,41 @@ export default function App() {
   const pendingProposalsCount = proposals.filter((p) => p.status === 'pending').length;
 
   if (authLoading) return (
-    <div className="min-h-screen flex items-center justify-center bg-[#f8fafc]">
+    <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] dark:bg-slate-950">
       <div className="text-center space-y-3"><div className="mx-auto h-9 w-9 rounded-full border-4 border-violet-100 border-t-violet-600 animate-spin" /><p className="text-sm font-medium text-slate-600">Vérification de votre session sécurisée…</p></div>
     </div>
   );
   if (recoveryMode || !user) return <LoginPage authError={authError} recoveryMode={recoveryMode} />;
-  if (hotelsLoading) return <div className="min-h-screen flex items-center justify-center bg-[#f8fafc]"><div className="text-center space-y-3"><div className="mx-auto h-9 w-9 rounded-full border-4 border-violet-100 border-t-violet-600 animate-spin" /><p className="text-sm font-medium text-slate-600">Chargement des établissements autorisés depuis Supabase…</p></div></div>;
-  if (hotelsError || hotels.length === 0) return <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] p-6"><div className="max-w-xl rounded-2xl border border-amber-200 bg-white p-6 shadow-sm"><h1 className="text-lg font-bold text-slate-900">Portefeuille hôtelier indisponible</h1><p className="mt-2 text-sm text-slate-600">{hotelsError || 'Aucun hôtel actif accessible.'}</p><button onClick={() => window.location.reload()} className="mt-4 rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white">Réessayer</button></div></div>;
+  if (hotelsLoading) return <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] dark:bg-slate-950"><div className="text-center space-y-3"><div className="mx-auto h-9 w-9 rounded-full border-4 border-violet-100 border-t-violet-600 animate-spin" /><p className="text-sm font-medium text-slate-600">Chargement des établissements autorisés depuis Supabase…</p></div></div>;
+  // Organisation neuve : un administrateur doit pouvoir créer son premier hôtel.
+  if (!hotelsLoadFailed && hotels.length === 0 && supabase && ['admin', 'super_admin'].includes(user.role)) {
+    const Admin = MODULE_VIEWS.admin;
+    return (
+      <div className="min-h-screen bg-[#f8fafc] p-4 dark:bg-slate-950 sm:p-8">
+        <div className="mx-auto max-w-6xl space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-slate-700 dark:text-slate-200">Aucun hôtel actif. Créez le premier depuis l'onglet Hôtels, puis ouvrez le RMS.</p>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setHotelsReload((n) => n + 1)} className="rounded-xl bg-violet-600 px-3 py-2 text-sm font-semibold text-white hover:bg-violet-700">Ouvrir le RMS</button>
+              <button type="button" onClick={handleLogout} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">Déconnexion</button>
+            </div>
+          </div>
+          <React.Suspense fallback={null}>
+            <Admin supabase={supabase} hotel={EMPTY_HOTEL} hotels={[]} onSelectHotel={() => setHotelsReload((n) => n + 1)} onNavigate={() => undefined} showToast={showToast} />
+          </React.Suspense>
+        </div>
+      </div>
+    );
+  }
+  if (hotelsError || hotels.length === 0) return <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] dark:bg-slate-950 p-6"><div className="max-w-xl rounded-2xl border border-amber-200 bg-white p-6 shadow-sm"><h1 className="text-lg font-bold text-slate-900">Portefeuille hôtelier indisponible</h1><p className="mt-2 text-sm text-slate-600">{hotelsError || 'Aucun hôtel actif accessible.'}</p><button onClick={() => window.location.reload()} className="mt-4 rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white">Réessayer</button></div></div>;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f8fafc] text-slate-900 antialiased font-sans">
+    <div className="min-h-screen flex flex-col bg-[#f8fafc] text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased font-sans">
       {/* Top Navbar */}
       <React.Suspense fallback={null}><Navbar
         hotels={hotels}
         selectedHotelId={filterState.selectedHotelId}
-        onSelectHotel={(id) => handleFilterChange({ selectedHotelId: id })}
+        onSelectHotel={(id) => { if (id === 'all') setActiveTab('portfolio'); else handleFilterChange({ selectedHotelId: id }); }}
         pendingSuggestionsCount={pendingSuggestionsCount}
         onOpenSuggestions={() => {
           setActiveTab('flowboard');
