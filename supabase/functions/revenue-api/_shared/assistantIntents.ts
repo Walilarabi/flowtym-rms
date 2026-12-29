@@ -4,7 +4,7 @@ import { PERIOD_WORDS, readPeriod, type PeriodReading } from "./assistantPeriod.
 
 export const INTENTS = {
   position: { label: "Position d'une période", example: "Quelle est l'occupation des 14 prochains jours ?" },
-  why_low: { label: "Occupation faible", example: "Pourquoi l'occupation est faible ce week-end ?" },
+  why_low: { label: "Explication de l'occupation", example: "Pourquoi l'occupation est faible ce week-end ?" },
   decide: { label: "Nuits à décider", example: "Quelles nuits demandent une décision ?" },
   landing: { label: "Atterrissage", example: "Où va atterrir le mois ?" },
   budget_gap: { label: "Écart au budget", example: "Suis-je en retard sur le budget ?" },

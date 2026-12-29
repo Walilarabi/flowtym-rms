@@ -117,7 +117,7 @@ export function answerToText(question: string, a: Answer): string {
   for (const s of a.sections) lines.push("", s.title, ...s.statements.map((x) => `- ${x.text}`));
   if (a.missing.length) lines.push("", "Données manquantes", ...a.missing.map((m) => `- ${m.field} : ${m.reason}`));
   if (a.notes.length) lines.push("", "Précisions", ...a.notes.map((n) => `- ${n}`));
-  if (a.confidence) lines.push("", `Confiance : ${a.confidence.level}. ${a.confidence.reasons.join(" ")}`);
+  if (a.confidence) lines.push("", `Niveau de confiance : ${a.confidence.level}. ${a.confidence.reasons.join(" ")}`);
   const sources = [...new Set(a.facts.filter((f) => f.source).map((f) => `${f.source}${f.as_of ? `, données du ${dayFr(f.as_of)}` : ""}`))];
   if (sources.length) lines.push("", "Sources", ...sources.map((s) => `- ${s}`));
   return lines.join("\n");

@@ -13,7 +13,7 @@ export function suggestQuestions(outputs: ToolOutput[], limit = 6): Suggestion[]
   }
   if ((v("groups.open") ?? 0) > 0) add(INTENTS.group.example, `${t("groups.open")} dossier(s) en cours`);
   if (v("position.low.1.occupancy") !== null) add(`Pourquoi l'occupation est faible le ${at("position.low.1.occupancy")} ?`, `${t("position.low.1.occupancy")} au carnet`);
-  if ((v("pickup.d1") ?? 0) !== 0) add(INTENTS.changes.example, `${t("pickup.d1")} net depuis hier`);
+  if ((v("pickup.d1") ?? 0) !== 0) add(INTENTS.changes.example, `${(v("pickup.d1") ?? 0) > 0 ? "+" : ""}${t("pickup.d1")} depuis hier`);
   if ((v("freshness.missing") ?? 0) > 0) add(INTENTS.missing_data.example, `${t("freshness.missing")} donnée(s) à compléter`);
   add(INTENTS.landing.example, "Réalisé, carnet et prévision"); add(INTENTS.competitors.example, "Relevés des concurrents"); add(INTENTS.forecast_reliability.example, "Erreur mesurée sur le passé"); add(INTENTS.freshness.example, "État des imports");
   return out.slice(0, limit);

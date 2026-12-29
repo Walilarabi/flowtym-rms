@@ -64,8 +64,8 @@ const recommendations: Template = (w) => {
 
 const decide: Template = (w) => {
   const moves = w.value("reco.moves") ?? 0, alerts = w.value("alerts.urgent") ?? 0;
-  if (moves && alerts) w.headline("{reco.nights} attendent une décision de prix, et {alerts.urgent} {alerts.urgent|alerte prioritaire est ouverte|alertes prioritaires sont ouvertes}.");
-  else if (moves) w.headline("{reco.nights} attendent une décision de prix.");
+  if (moves && alerts) w.headline("{reco.nights} {reco.nights|attend|attendent} une décision de prix, et {alerts.urgent} {alerts.urgent|alerte prioritaire est ouverte|alertes prioritaires sont ouvertes}.");
+  else if (moves) w.headline("{reco.nights} {reco.nights|attend|attendent} une décision de prix.");
   else if (alerts) w.headline("Aucun changement de prix en attente ; {alerts.urgent} {alerts.urgent|alerte prioritaire est ouverte|alertes prioritaires sont ouvertes}.");
   w.headline("{c:reco.moves}{c:alerts.urgent}Aucune décision urgente : ni changement de prix en attente, ni alerte prioritaire connue.");
   top(w, "alerts", 3, "facts", (k) => `{q:${k}.title} (score {${k}.score})`);

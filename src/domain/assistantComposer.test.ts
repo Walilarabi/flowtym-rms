@@ -66,7 +66,7 @@ describe("assistant : réponses composées", () => {
   it("signe les écarts faibles", () => assert.match(texts(compose("pace", [output("rms.pace", [f("pace.delta", "Écart", 1, "rooms"), f("pace.pct", "Écart", 0.3, "pct")])])), /\+0,3 %/));
   it("le texte copié contient sources, confiance et données manquantes", () => {
     const t = answerToText("Q ?", compose("pace", [output("rms.pace", [f("pace.delta", "Écart", -3, "rooms"), f("pace.pct", "Écart", -5, "pct")], { unavailable: [{ field: "x", reason: "absent" }] })]));
-    for (const part of ["Q ?", "Données manquantes", "Confiance : moyen", "Carnet importé (pms), données du 29/12/2026"]) assert.ok(t.includes(part), part);
+    for (const part of ["Q ?", "Données manquantes", "Niveau de confiance : moyen", "Carnet importé (pms), données du 29/12/2026"]) assert.ok(t.includes(part), part);
   });
   it("refus : motif clair, autres questions proposées, aucun chiffre", () => {
     for (const refusal of ["instructions", "invention", "personal_data", "legal", "action"] as const) { const a = composeOther("refused", { refusal }); assert.equal(a.kind, "refused"); assert.equal(a.facts.length, 0); assert.equal(a.suggestions.length, 3); }
