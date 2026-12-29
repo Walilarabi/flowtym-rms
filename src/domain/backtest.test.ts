@@ -15,7 +15,7 @@ const parsed = parsePricingConfig({
   minimum_sources: 2, minimum_weight_coverage_pct: 50,
   compset_los: 1, compset_pos: 1, minimum_compset_hotels: 3, compset_gap_scale_pct: 20,
   compset_room_type: "standard", compset_rate_plan: "bar", compset_channel: "brand",
-  market_demand_source_channel: "brand", market_demand_los: 1, market_demand_guests: 2, market_demand_neutral: 50,
+  market_demand_source_channel: "brand", market_demand_los: 1, market_demand_guests: 2,
   occupancy_pace_curve: [
     { lead_days: 3, expected_occupancy_pct: 55 }, { lead_days: 7, expected_occupancy_pct: 45 },
     { lead_days: 14, expected_occupancy_pct: 33 }, { lead_days: 30, expected_occupancy_pct: 18 },

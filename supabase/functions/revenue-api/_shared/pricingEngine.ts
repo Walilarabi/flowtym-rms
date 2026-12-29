@@ -1,5 +1,5 @@
 /**
- * FLOWTYM RMS — moteur de recommandation tarifaire (pricing_v3_7_room_type).
+ * FLOWTYM RMS — moteur de recommandation tarifaire (pricing_v3_5_room_type).
  *
  * Fonction pure : elle ne lit ni la base ni l'horloge. L'Edge Function charge
  * les données, appelle `generateRoomTypeRecommendations` avec un instant
@@ -31,9 +31,9 @@ import { residualForRoomType, type Economics, type ElasticityRange, type ImpactC
 import { chooseStrategyPrice, type EffectiveStrategy, type StrategyChoice } from "./pricingStrategy.ts";
 
 /** v3.2 : signal événementiel recalé (jamais baissier), fenêtre d'impact, exclusions datées, contexte calendaire. */
-export const ENGINE_VERSION = "pricing_v3_7_room_type";
+export const ENGINE_VERSION = "pricing_v3_5_room_type";
 /** Version portée par une cellule seulement quand une stratégie est active ; sans stratégie, rien ne change (docs/PRICING_ENGINE.md §2). */
-export const STRATEGY_ENGINE_VERSION = "pricing_v3_7_strategy";
+export const STRATEGY_ENGINE_VERSION = "pricing_v3_6_strategy";
 export const SIGNAL_KEYS: RoomTypeSignalKey[] = ["occupancy", "pickup", "event", "compset", "market_demand"];
 export type PickupWindowKey = "24h" | "3d" | "7d";
 const PICKUP_WINDOWS: PickupWindowKey[] = ["24h", "3d", "7d"];
@@ -88,12 +88,7 @@ export interface PricingConfig {
     channel: string;
     referenceRoomTypeCode: string | null;
   } | null;
-  /**
-   * `neutral` (`market_demand_neutral`) : valeur de l'indice qui correspond à une demande ordinaire pour cet
-   * hôtel. L'indice du fournisseur n'est pas centré sur 50 : lu tel quel, il tire le score vers le bas presque
-   * chaque nuit et lève à tort le garde-fou contre les baisses. Non renseigné : le signal est ignoré et le dit.
-   */
-  marketDemand: { sourceChannel: string; los: number; guests: number; neutral: number | null } | null;
+  marketDemand: { sourceChannel: string; los: number; guests: number } | null;
   /** `pricing_v1.event_signal` (facultatif) : fenêtre d'impact, confiance minimale, absence neutre. */
   eventSignal: EventSignalConfig;
   /**
@@ -196,12 +191,9 @@ export function parsePricingConfig(
   }
   let marketDemand: PricingConfig["marketDemand"] = null;
   if (weights.market_demand > 0) {
-    const m = { sourceChannel: str(cfg.market_demand_source_channel), los: num(cfg.market_demand_los), guests: num(cfg.market_demand_guests), neutral: cfg.market_demand_neutral === undefined || cfg.market_demand_neutral === null ? null : num(cfg.market_demand_neutral) };
+    const m = { sourceChannel: str(cfg.market_demand_source_channel), los: num(cfg.market_demand_los), guests: num(cfg.market_demand_guests) };
     if (!(m.sourceChannel && Number.isInteger(m.los) && m.los > 0 && Number.isInteger(m.guests) && m.guests > 0)) {
       return { ok: false, error: "Configuration pricing_v1 invalide : dimensions de la demande marché requises" };
-    }
-    if (cfg.market_demand_neutral !== undefined && cfg.market_demand_neutral !== null && !(m.neutral !== null && Number.isFinite(m.neutral) && m.neutral >= 5 && m.neutral <= 95)) {
-      return { ok: false, error: "Configuration pricing_v1 invalide : market_demand_neutral doit être compris entre 5 et 95" };
     }
     marketDemand = m;
   }
@@ -342,9 +334,6 @@ export function configWarnings(config: PricingConfig): string[] {
   if (config.weights.event > 0 && config.weights.market_demand > 0) {
     w.push("Événements et demande marché sont tous deux pondérés : l'indice de demande Lighthouse reflète déjà en partie les événements connus du marché (double comptage possible, non mesuré).");
   }
-  if (config.marketDemand && config.marketDemand.neutral === null) {
-    w.push("Niveau habituel de l'indice de demande marché non renseigné : ce signal est ignoré, car l'indice du fournisseur n'est pas centré sur 50.");
-  }
   if (config.paceCurveSource !== "calibrated_on_history" && config.occupancy.paceCurve) {
     w.push("Courbe de montée en charge non calibrée sur l'historique de l'hôtel : c'est une hypothèse.");
   }
@@ -430,10 +419,6 @@ export interface ExpectedOtbInput {
   }>;
   warnings?: string[];
 }
-
-/** Ramène l'indice du fournisseur à l'échelle du moteur : niveau habituel = 50, 0 et 100 inchangés. */
-export const centerDemandIndex = (index: number, neutral: number): number =>
-  index <= neutral ? 50 * index / neutral : 50 + 50 * (index - neutral) / (100 - neutral);
 
 /** Demande de l'hôtel pour une nuit (loadDemandForecast), utilisée seulement par les objectifs de stratégie. */
 export type NightDemand = { capacity: number; booked: number; unconstrained: number | null; p10: number | null; p50: number | null; p90: number | null };
@@ -1072,12 +1057,9 @@ export function generateRoomTypeRecommendations(input: EngineInput, config: Pric
       const market = marketByDate.get(stayDate) ?? null;
       const marketIndex = toNumber(market?.demand_index);
       if (config.marketDemand) {
-        const neutral = config.marketDemand.neutral;
-        if (marketIndex !== null && neutral === null) {
-          signals.market_demand.missingReason = "market_demand_neutral_missing";
-        } else if (marketIndex !== null && neutral !== null) {
-          signals.market_demand.value = centerDemandIndex(clamp(marketIndex, 0, 100), neutral);
-          reasons.push(`Indice de demande marché ${round(marketIndex, 0)}/100, habituel ${round(neutral, 0)}`);
+        if (marketIndex !== null) {
+          signals.market_demand.value = clamp(marketIndex, 0, 100);
+          reasons.push(`Indice de demande marché ${round(marketIndex, 0)}/100`);
         } else {
           signals.market_demand.missingReason = "no_fresh_market_demand";
         }

@@ -18,7 +18,7 @@ const baseCfg = {
   minimum_sources: 2, minimum_weight_coverage_pct: 50,
   compset_los: 1, compset_pos: 1, minimum_compset_hotels: 3, compset_gap_scale_pct: 20,
   compset_room_type: "standard", compset_rate_plan: "bar", compset_channel: "brand",
-  market_demand_source_channel: "brand", market_demand_los: 1, market_demand_guests: 2, market_demand_neutral: 50,
+  market_demand_source_channel: "brand", market_demand_los: 1, market_demand_guests: 2,
 };
 const bounds = { floor: 60, ceiling: 600, maxChangePct: 15 };
 function cfg(overrides: Record<string, unknown> = {}): PricingConfig {
@@ -219,21 +219,4 @@ test("pace curve is interpolated and never extrapolated beyond its last point", 
   const curve = [{ leadDays: 0, expectedOccupancyPct: 90 }, { leadDays: 10, expectedOccupancyPct: 50 }];
   assert.equal(expectedOccupancy(curve, 5), 70);
   assert.equal(expectedOccupancy(curve, 11), null);
-});
-
-// Indice Lighthouse : médiane observée bien sous 50. Lu tel quel, il simulait un marché faible permanent.
-const lowIndex = [{ stay_date: "2026-03-12", observed_at: "2026-03-10T05:00:00Z", demand_index: 27, source_status: "imported" }];
-const demandOf = (c: PricingConfig) => rec(generateRoomTypeRecommendations(input({ marketObservations: lowIndex as never }), c), "STD").signals.market_demand;
-
-test("market demand index is ignored, with a stated reason, until its usual level is configured", () => {
-  const s = demandOf(cfg({ market_demand_neutral: null }));
-  assert.equal(s.value, null);
-  assert.equal(s.missingReason, "market_demand_neutral_missing");
-});
-test("market demand index at its usual level is neutral, not weak", () => {
-  assert.equal(demandOf(cfg({ market_demand_neutral: 27 })).value, 50);
-  assert.equal(demandOf(cfg({ market_demand_neutral: 50 })).value, 27);
-});
-test("an out-of-range usual level is refused", () => {
-  for (const v of [0, 100, "abc"]) assert.equal(parsePricingConfig({ ...baseCfg, market_demand_neutral: v }, bounds).ok, false);
 });

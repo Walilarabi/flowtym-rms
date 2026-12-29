@@ -47,7 +47,6 @@ export async function loadBook(ctx: Ctx, from: string, to: string): Promise<Book
   const configured = await configuredReservationSource(ctx);
   const load = await loadDemandWindow(ctx.supabase, ctx.hotel, { startDate: from, endDate: to, asOf: now.toISOString(), sinceIso: new Date(nowMs - 32 * 86_400_000).toISOString() }, configured);
   if (load.status === "error" || load.status === "truncated") throw new LoadError(load.error.message, 413);
-  const excluded = load.status === "ok" ? load.window.screening.excluded : [];
   const { referenceSource } = chooseReferenceSource(load.window.events, now.toISOString(), configured);
   const events = load.window.events.filter((e) => e.source_system === referenceSource);
   const observed = load.window.exports.filter((e) => e.sourceSystem === referenceSource).map((e) => Date.parse(e.observedAt));
@@ -56,7 +55,7 @@ export async function loadBook(ctx: Ctx, from: string, to: string): Promise<Book
     today, nowMs, reference: referenceSource, exportAt: observed.length ? new Date(Math.max(...observed)).toISOString() : null,
     reason: referenceSource ? null : "Aucune source de réservations complète (PMS) : importez l'export PMS et désignez la source de référence.",
     states,
-    held: (keep) => heldRooms(excluded.filter((e) => { const s = byKey.get(e.reservationKey); return !!s && keep(s); }), referenceSource),
+    held: (keep) => heldRooms(load.window.screening.excluded.filter((e) => { const s = byKey.get(e.reservationKey); return !!s && keep(s); }), referenceSource),
     back: (days) => {
       const t = nowMs - days * 86_400_000, seen = observed.filter((o) => o <= t);
       return !referenceSource || !seen.length || t - Math.max(...seen) > 48 * 3_600_000 ? null : [...currentStates(events, t).values()];

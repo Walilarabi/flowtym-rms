@@ -80,7 +80,7 @@ function config(ctx: Ctx, extra: Record<string, unknown> = {}): PricingConfig {
     minimum_sources: ctx.minimumSources, minimum_weight_coverage_pct: 30,
     compset_los: 1, compset_pos: 1, minimum_compset_hotels: 3, compset_gap_scale_pct: 20,
     compset_room_type: "standard", compset_rate_plan: "bar", compset_channel: "brand",
-    market_demand_source_channel: "brand", market_demand_los: 1, market_demand_guests: 2, market_demand_neutral: 50,
+    market_demand_source_channel: "brand", market_demand_los: 1, market_demand_guests: 2,
     ...(ctx.paceCurve ? { occupancy_pace_curve: [{ lead_days: 0, expected_occupancy_pct: 85 }, { lead_days: 14, expected_occupancy_pct: 40 }, { lead_days: 60, expected_occupancy_pct: 10 }] } : {}),
     ...extra,
   }, { floor: 60, ceiling: 600, maxChangePct: ctx.maxChangePct });

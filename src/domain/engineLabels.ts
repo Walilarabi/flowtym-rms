@@ -59,7 +59,6 @@ const MISSING_REASON_LABELS: Record<string, string> = {
   no_fresh_pickup: "aucune photo de carnet assez récente pour mesurer le pickup",
   no_validated_event: "aucun événement validé sur cette nuit",
   no_reference_room_type_rate: "pas de tarif de la typologie de référence pour comparer aux concurrents",
-  market_demand_neutral_missing: "niveau habituel de l'indice de demande non renseigné dans les paramètres du moteur",
   no_fresh_market_demand: "pas de relevé de demande marché assez récent",
   stay_date_in_past: "nuit déjà passée",
   lead_time_beyond_pace_curve: "date au-delà de la courbe de montée en charge paramétrée",
