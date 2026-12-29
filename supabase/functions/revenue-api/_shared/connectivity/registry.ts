@@ -9,7 +9,7 @@
  * - sandbox_tested : exécuté contre l'environnement de test officiel de l'éditeur.
  * - validated_live : exécuté avec succès sur un hôtel réel, résultat vérifié par un humain.
  *
- * Rien ici n'est déclaré au-delà de « simulated » au 11/12/2026 : aucun connecteur
+ * Rien ici n'est déclaré au-delà de « simulated » au 29/12/2026 : aucun connecteur
  * n'a été exécuté contre un environnement réel ou une sandbox éditeur.
  */
 import type { CanonicalDataset } from "./canonical.ts";
@@ -97,16 +97,16 @@ export const CONNECTORS: ConnectorDescriptor[] = [
     docs: ["https://apaleo.dev/guides/oauth-connection/client-credentials-grant.md", "docs/CONNECTIVITY_ARCHITECTURE.md"],
   },
   {
-    id: "mews_pms_read", label: "Mews PMS (lecture)", sourceSystem: "mews", transport: "pull_api", maturity: "prepared",
+    id: "mews_pms_read", label: "Mews PMS (lecture des réservations)", sourceSystem: "mews", transport: "pull_api", maturity: "simulated",
     reads: ["reservations"], rateWrite: "documented_not_implemented", realtime: "webhook_documented", auth: "ClientToken + AccessToken",
-    blockers: ["Aucun code ; certification Marketplace requise pour un hôtel réel"], evidence: [],
-    docs: ["https://docs.mews.com/connector-api/use-cases/revenue-management"],
+    blockers: ["Aucun compte de test utilisé ; certification Marketplace requise pour un hôtel réel"], evidence: ["src/domain/connectors.test.ts (réponses synthétiques)"],
+    docs: ["https://docs.mews.com/connector-api/operations/reservations", "docs/PMS_CONNECTORS.md"],
   },
   {
-    id: "cloudbeds_pms_read", label: "Cloudbeds PMS (lecture)", sourceSystem: "other_pms", transport: "pull_api", maturity: "prepared",
+    id: "cloudbeds_pms_read", label: "Cloudbeds PMS (lecture)", sourceSystem: "other_pms", transport: "pull_api", maturity: "simulated",
     reads: ["reservations"], rateWrite: "documented_not_implemented", realtime: "webhook_documented", auth: "Clé API ou OAuth 2",
-    blockers: ["Aucun code ; compte partenaire activé par Cloudbeds requis"], evidence: [],
-    docs: ["https://developers.cloudbeds.com/docs/revenue-management-system-rms"],
+    blockers: ["Aucun compte de test ; compte partenaire activé par Cloudbeds requis", "Base HT ou TTC des montants non documentée"], evidence: ["src/domain/connectors.test.ts (réponses synthétiques)"],
+    docs: ["https://developers.cloudbeds.com/reference/get_getreservationswithratedetails-2", "docs/PMS_CONNECTORS.md"],
   },
   {
     id: "opera_cloud_read", label: "Oracle OPERA Cloud via OHIP (lecture)", sourceSystem: "other_pms", transport: "pull_api", maturity: "prepared",
@@ -142,9 +142,9 @@ export const CONNECTORS: ConnectorDescriptor[] = [
     evidence: [], docs: ["docs/PMS_INTEGRATION_MATRIX.md"],
   },
   {
-    id: "flowtym_pms", label: "FLOWTYM PMS", sourceSystem: "other_pms", transport: "pull_api", maturity: "planned",
-    reads: [], rateWrite: "absent", realtime: "none", auth: "À définir",
-    blockers: ["Le PMS n'expose pas d'API et n'a pas encore de données réelles"], evidence: [], docs: ["docs/PMS_INTEGRATION_MATRIX.md"],
+    id: "flowtym_pms", label: "FLOWTYM PMS (contrat 1.0)", sourceSystem: "other_pms", transport: "pull_api", maturity: "simulated",
+    reads: ["reservations"], rateWrite: "documented_not_implemented", realtime: "none", auth: "Jeton de service, référencé et jamais stocké en clair",
+    blockers: ["Le PMS n'expose pas encore l'API décrite par le contrat 1.0"], evidence: ["src/domain/connectors.test.ts (réponses synthétiques conformes au contrat)"], docs: ["docs/api/flowtym-pms-1.0.schema.json", "docs/PMS_CONNECTORS.md"],
   },
 ];
 

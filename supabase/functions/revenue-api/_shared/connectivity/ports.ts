@@ -8,12 +8,10 @@
  * - Ports de source : PullSourcePort (le Hub va chercher : API PMS en lecture) et
  *   PushSourcePort (la source dépose : fichier, saisie, API v1, n8n).
  *
- * Il n'existe AUCUN port sortant d'écriture (tarifs, restrictions, inventaire
- * vers un PMS ou un channel manager). C'est volontaire : l'envoi de tarifs est
- * hors périmètre tant que validation humaine, plafonds, journal, retour arrière,
- * certification du partenaire et accord de l'hôtel ne sont pas en place
- * (PMS_INTEGRATION_MATRIX.md §4, étape 4). Un test vérifie qu'aucun connecteur
- * du registre ne déclare une capacité d'écriture active.
+ * L'écriture sortante (tarifs, restrictions) a un port distinct, dans connectorPorts.ts, et deux
+ * transports, dans writeTransport.ts : la simulation, qui prépare la requête sans l'envoyer, et le
+ * transport réel, qui refuse avec WRITE_NOT_AUTHORISED. Aucun envoi n'a lieu dans le périmètre
+ * actuel. Un test vérifie qu'aucun connecteur du registre ne déclare une écriture active.
  */
 import type { CanonicalDataset, CanonicalRecord } from "./canonical.ts";
 
