@@ -19,7 +19,12 @@
  * Données personnelles : primaryGuest, booker, additionalGuests, company,
  * paymentAccount, comment, guestComment ne sont jamais lus ni conservés.
  * Aucune méthode d'écriture (PATCH, POST, PUT) n'est implémentée.
+ *
+ * Limites de débit vérifiées le 29/12/2026 (apaleo.dev/guides/api/rate-limiting.md) :
+ * réponse 429 avec en-tête Retry-After en secondes.
  */
+import type { ConnectorReadPort, HttpClient, ReadFlow, ReadPage, ReadRequest } from "../connectorPorts.ts";
+import { ConnectorError, send } from "../resilience.ts";
 import type { CanonicalRecord } from "../canonical.ts";
 import type { CanonicalBatch, PullResult, PullSourcePort, SyncCursor } from "../ports.ts";
 
@@ -198,5 +203,43 @@ export class ApaleoReservationSource implements PullSourcePort {
     }
     const batches: CanonicalBatch[] = records.length ? [{ dataset: "reservations", sourceSystem: "apaleo", observedAt, records }] : [];
     return { batches, nextCursor: { modifiedSince: observedAt }, skipped };
+  }
+}
+
+/**
+ * Même lecture au format du port des connecteurs : erreurs typées, Retry-After, page par page.
+ * Seul le flux des réservations est écrit ; son modèle reste à confirmer (source secondaire).
+ */
+export class ApaleoConnector implements ConnectorReadPort {
+  readonly providerId = "apaleo";
+  readonly flows = ["reservations"] as const;
+  private token: string | null = null;
+  constructor(private readonly config: ApaleoClientConfig, private readonly http: HttpClient, private readonly now: () => Date) {}
+  private async authorise(): Promise<string> {
+    if (this.token) return this.token;
+    const res = await send(this.http, "Apaleo", {
+      method: "POST", url: `${this.config.identityBaseUrl}/connect/token`, body: "grant_type=client_credentials",
+      headers: { "content-type": "application/x-www-form-urlencoded", authorization: `Basic ${btoa(`${this.config.clientId}:${this.config.clientSecret}`)}` },
+    }, this.now());
+    const token = (res.body as { access_token?: string } | null)?.access_token;
+    if (!token) throw new ConnectorError("AUTH_REFUSED", "Apaleo n'a pas renvoyé de jeton");
+    return this.token = token;
+  }
+  async readPage(_flow: ReadFlow, r: ReadRequest, page: string | null): Promise<ReadPage> {
+    const token = await this.authorise(), n = page ? Number(page) : 1, size = this.config.pageSize ?? 200;
+    const params = new URLSearchParams({
+      propertyIds: this.config.propertyId, dateFilter: r.modifiedSince ? "Modification" : "Stay", from: r.modifiedSince ?? r.window.from, to: r.modifiedSince ? r.asOf : r.window.to,
+      expand: "timeSlices", pageNumber: String(n), pageSize: String(size),
+    });
+    const res = await send(this.http, "Apaleo", { method: "GET", url: `${this.config.apiBaseUrl}/booking/v1/reservations?${params}`, headers: { authorization: `Bearer ${token}`, accept: "application/json" } }, this.now());
+    if (res.status === 204) return { records: [], skipped: [], next: null };
+    const list = (res.body as { reservations?: ApaleoReservation[] } | null)?.reservations;
+    if (!Array.isArray(list)) throw new ConnectorError("CONTRACT_VIOLATION", "Réponse Apaleo sans liste de réservations");
+    const out: ReadPage = { records: [], skipped: [], next: list.length < size ? null : String(n + 1) };
+    for (const x of list) {
+      const m = mapApaleoReservation(x);
+      if ("record" in m) out.records.push({ key: x.id, data: m.record }); else out.skipped.push({ sourceId: x.id, reason: m.skipped });
+    }
+    return out;
   }
 }

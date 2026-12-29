@@ -1,0 +1,782 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Contrat FLOWTYM PMS 1.0",
+  "$defs": {
+    "read_reservations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "propertyId",
+        "flow",
+        "generatedAt",
+        "nextCursor",
+        "items"
+      ],
+      "properties": {
+        "contract": {
+          "type": "string",
+          "const": "flowtym-pms/1.0"
+        },
+        "propertyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "flow": {
+          "type": "string",
+          "const": "reservations"
+        },
+        "generatedAt": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "status",
+              "bookedAt",
+              "updatedAt",
+              "cancelledAt",
+              "arrival",
+              "departure",
+              "rooms",
+              "guests",
+              "roomTypeCode",
+              "ratePlanCode",
+              "channel",
+              "channelReference",
+              "segment",
+              "roomRevenueNet",
+              "currency"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "confirmed",
+                  "tentative",
+                  "cancelled",
+                  "no_show",
+                  "checked_out"
+                ]
+              },
+              "bookedAt": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+              },
+              "updatedAt": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+              },
+              "cancelledAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+              },
+              "arrival": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "departure": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "rooms": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 500
+              },
+              "guests": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 2000
+              },
+              "roomTypeCode": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "ratePlanCode": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "channel": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 200
+              },
+              "channelReference": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 200
+              },
+              "segment": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 200
+              },
+              "roomRevenueNet": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "CA hébergement du séjour, hors taxes et hors petit-déjeuner."
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "read_inventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "propertyId",
+        "flow",
+        "generatedAt",
+        "nextCursor",
+        "items"
+      ],
+      "properties": {
+        "contract": {
+          "type": "string",
+          "const": "flowtym-pms/1.0"
+        },
+        "propertyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "flow": {
+          "type": "string",
+          "const": "inventory"
+        },
+        "generatedAt": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "stayDate",
+              "roomTypeCode",
+              "totalRooms",
+              "outOfOrder",
+              "sold"
+            ],
+            "properties": {
+              "stayDate": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "roomTypeCode": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "totalRooms": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "outOfOrder": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "sold": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "read_rates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "propertyId",
+        "flow",
+        "generatedAt",
+        "nextCursor",
+        "items"
+      ],
+      "properties": {
+        "contract": {
+          "type": "string",
+          "const": "flowtym-pms/1.0"
+        },
+        "propertyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "flow": {
+          "type": "string",
+          "const": "rates"
+        },
+        "generatedAt": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "stayDate",
+              "roomTypeCode",
+              "ratePlanCode",
+              "amount",
+              "currency"
+            ],
+            "properties": {
+              "stayDate": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "roomTypeCode": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "ratePlanCode": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "amount": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 99999.99,
+                "description": "Tarif public TTC par nuit."
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "read_restrictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "propertyId",
+        "flow",
+        "generatedAt",
+        "nextCursor",
+        "items"
+      ],
+      "properties": {
+        "contract": {
+          "type": "string",
+          "const": "flowtym-pms/1.0"
+        },
+        "propertyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "flow": {
+          "type": "string",
+          "const": "restrictions"
+        },
+        "generatedAt": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "stayDate",
+              "roomTypeCode",
+              "ratePlanCode",
+              "minStay",
+              "maxStay",
+              "closedToArrival",
+              "closedToDeparture",
+              "stopSell"
+            ],
+            "properties": {
+              "stayDate": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "roomTypeCode": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "ratePlanCode": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "minStay": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 365
+              },
+              "maxStay": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 365
+              },
+              "closedToArrival": {
+                "type": "boolean"
+              },
+              "closedToDeparture": {
+                "type": "boolean"
+              },
+              "stopSell": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "read_room_types": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "propertyId",
+        "flow",
+        "generatedAt",
+        "nextCursor",
+        "items"
+      ],
+      "properties": {
+        "contract": {
+          "type": "string",
+          "const": "flowtym-pms/1.0"
+        },
+        "propertyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "flow": {
+          "type": "string",
+          "const": "room_types"
+        },
+        "generatedAt": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "name",
+              "rooms"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "rooms": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "read_rate_plans": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "propertyId",
+        "flow",
+        "generatedAt",
+        "nextCursor",
+        "items"
+      ],
+      "properties": {
+        "contract": {
+          "type": "string",
+          "const": "flowtym-pms/1.0"
+        },
+        "propertyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "flow": {
+          "type": "string",
+          "const": "rate_plans"
+        },
+        "generatedAt": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "name",
+              "derivedFrom"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "derivedFrom": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 80
+              }
+            }
+          }
+        }
+      }
+    },
+    "read_history": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "propertyId",
+        "flow",
+        "generatedAt",
+        "nextCursor",
+        "items"
+      ],
+      "properties": {
+        "contract": {
+          "type": "string",
+          "const": "flowtym-pms/1.0"
+        },
+        "propertyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "flow": {
+          "type": "string",
+          "const": "history"
+        },
+        "generatedAt": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "stayDate",
+              "roomsAvailable",
+              "roomsSold",
+              "roomRevenueNet",
+              "currency"
+            ],
+            "properties": {
+              "stayDate": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "roomsAvailable": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "roomsSold": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "roomRevenueNet": {
+                "type": "number",
+                "minimum": 0
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "write_rates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "propertyId",
+        "dryRun",
+        "items"
+      ],
+      "properties": {
+        "contract": {
+          "type": "string",
+          "const": "flowtym-pms/1.0"
+        },
+        "propertyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "dryRun": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "stayDate",
+              "roomTypeCode",
+              "ratePlanCode",
+              "amount",
+              "currency"
+            ],
+            "properties": {
+              "stayDate": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "roomTypeCode": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "ratePlanCode": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "amount": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 99999.99,
+                "description": "Tarif public TTC par nuit."
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "write_restrictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "propertyId",
+        "dryRun",
+        "items"
+      ],
+      "properties": {
+        "contract": {
+          "type": "string",
+          "const": "flowtym-pms/1.0"
+        },
+        "propertyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "dryRun": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "stayDate",
+              "roomTypeCode",
+              "ratePlanCode",
+              "minStay",
+              "maxStay",
+              "closedToArrival",
+              "closedToDeparture",
+              "stopSell"
+            ],
+            "properties": {
+              "stayDate": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "roomTypeCode": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "ratePlanCode": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "minStay": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 365
+              },
+              "maxStay": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 365
+              },
+              "closedToArrival": {
+                "type": "boolean"
+              },
+              "closedToDeparture": {
+                "type": "boolean"
+              },
+              "stopSell": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

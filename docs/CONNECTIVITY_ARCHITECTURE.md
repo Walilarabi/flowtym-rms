@@ -3,11 +3,13 @@
 Phases 8 et 11 de la mission. État au 11/12/2026, branche `feat/flowtym-rms-next-generation`.
 Code : `supabase/functions/revenue-api/_shared/connectivity/`. Tests : `src/domain/connectivityHub.test.ts`, `connectivityApi.contract.test.ts`, `apaleoAdapter.test.ts`, `n8nWorkflows.test.ts`.
 
+> Mise à jour du 29/12/2026 : des ports de lecture et d'écriture, une file de jobs et les adaptateurs FLOWTYM PMS, Mews et Cloudbeds ont été ajoutés, en simulation seulement. Voir `PMS_CONNECTORS.md` et `INTEGRATION_STATUS.md`, qui font foi en cas d'écart avec ce document.
+
 ## 1. Ce qui est vrai aujourd'hui
 
 - **Aucun connecteur n'est opérationnel sur un hôtel réel.** Le niveau le plus élevé atteint est « testé sur simulation ». Aucun appel n'a été fait à une API d'éditeur, aucune sandbox éditeur n'a été utilisée.
 - **Les seuls canaux réellement utilisables** pour alimenter FLOWTYM restent l'import de fichiers et la saisie manuelle (déjà livrés, phase 10), plus, une fois l'Edge Function déployée, l'API d'intégration v1 (n8n, scripts).
-- **Aucune écriture sortante.** Le Hub n'a pas de port pour envoyer tarifs, restrictions ou inventaire vers un PMS ou un channel manager. Ce n'est pas une option désactivée : le code n'existe pas.
+- **Aucune écriture sortante.** Un port d'écriture existe depuis le 29/12/2026, mais seul un transport de simulation l'utilise ; le transport réel refuse (`WRITE_NOT_AUTHORISED`).
 - **Pas de nouvelle migration.** Le Hub réutilise les tables de la migration `20261211170000_manual_data_ingestion.sql` (toujours **non appliquée** au Supabase réel) : sans elle, l'API répond que le schéma d'ingestion est absent.
 
 ## 2. Ports & Adapters
@@ -18,7 +20,7 @@ Code : `supabase/functions/revenue-api/_shared/connectivity/`. Tests : `src/doma
  Saisie en tableau ─┤ manual_entry (navigateur)           transport manual           │
  n8n, scripts      ─┤ integration_api_v1 (Edge Function)  transport api / n8n        │
  API Apaleo        ─┤ apaleo_pms_read (PullSourcePort)    transport pull — simulé    │
- Mews, Cloudbeds…  ─┤ préparés, sans code                                            │
+ Mews, Cloudbeds…  ─┤ lecture simulée (PMS_CONNECTORS.md)                            │
                     └───────────────┬────────────────────────────────────────────────┘
                                     │ enregistrements canoniques (canonical.ts)
                                     ▼
@@ -43,7 +45,7 @@ Code : `supabase/functions/revenue-api/_shared/connectivity/`. Tests : `src/doma
 
 **Ports de source** (`ports.ts`) : `PushSourcePort` implicite (la source dépose : fichier, saisie, API) et `PullSourcePort` (le Hub va chercher). Un adaptateur tiré produit des `CanonicalBatch` et un curseur de reprise ; il ne touche jamais la base lui-même.
 
-**Pas de port sortant.** L'écriture tarifaire exigera validation humaine dans l'interface, plafonds, journal d'audit, retour arrière, certification du partenaire et accord écrit de l'hôtel (`PMS_INTEGRATION_MATRIX.md` §4, étape 4). Un test échoue si un connecteur du registre déclare une écriture active.
+**Écriture réelle fermée.** L'écriture tarifaire exigera validation humaine dans l'interface, plafonds, journal d'audit, retour arrière, certification du partenaire et accord écrit de l'hôtel (`PMS_INTEGRATION_MATRIX.md` §4, étape 4). Un test échoue si un connecteur du registre déclare une écriture active.
 
 ## 3. Registre et maturité prouvée
 
@@ -64,9 +66,10 @@ Code : `supabase/functions/revenue-api/_shared/connectivity/`. Tests : `src/doma
 | Export Lighthouse, planning Topsys (imports dédiés) | simulated | Pas de preuve d'import d'un fichier réel dans le dépôt |
 | API d'intégration v1 (n8n) | simulated | Edge Function non déployée ; testée sur stockage en mémoire, pas contre PostgREST |
 | Apaleo (lecture réservations) | simulated | Pas de compte développeur ; modèle lu sur une source secondaire ; Topsys du pilote = My apaleo ? |
-| Mews, Cloudbeds, OPERA Cloud | prepared | Aucun code ; certification ou sandbox (facturée pour OHIP) |
+| FLOWTYM PMS, Mews, Cloudbeds | simulated | API du PMS à publier ; comptes de test et certification |
+| OPERA Cloud | prepared | Aucun code ; environnement de test facturé |
 | D-EDGE API, Lighthouse API | planned | Partenariat D-EDGE ; accord écrit Lighthouse |
-| Medialog, THAÏS, Septeo, FLOWTYM PMS | planned | Aucune documentation publique ; PMS interne sans API |
+| Medialog, THAÏS, Septeo | planned | Aucune documentation publique |
 
 Un test vérifie qu'aucun connecteur n'est déclaré au-delà de `simulated` sans preuve, que chaque connecteur `simulated` cite sa preuve, et que chaque autre niveau explique son blocage.
 
