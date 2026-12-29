@@ -14,4 +14,6 @@ scripts/dev/harness/down.sh 0
 
 L'argument est un décalage de ports et de base (`flowtym_dev_<n>`) : plusieurs bancs tournent côte à côte. Comptes : `rm`, `admin`, `gm`, `lecteur`, `super`, `rm-b` `@synthetique.test`, tout mot de passe ; le mot de passe `mfa` simule une session à double authentification. Hôtels : `00000000-0000-4000-8000-000000000100` à `…104`, autre organisation `…150`.
 
+Second facteur simulé : l'enrôlement et la vérification suivent les chemins de Supabase Auth, le seul code accepté est `123456`, et les facteurs sont oubliés au redémarrage de la passerelle.
+
 Limites : la passerelle imite Supabase Auth (pas de limite de débit, pas d'e-mail, pas de vraie MFA) ; elle ne remplace pas une recette sur un projet Supabase de préproduction.
