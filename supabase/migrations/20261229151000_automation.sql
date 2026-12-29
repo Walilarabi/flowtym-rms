@@ -5,6 +5,7 @@
 -- donc l'activation est refusée. Seule une migration peut étendre cette liste.
 -- Les exécutions enregistrées ici sont des SIMULATIONS : aucun tarif n'est transmis.
 -- Retour arrière : supprimer les objets créés ici (aucune table existante modifiée).
+-- VERSION_CONFLICT porte le code P0001 et non 40001 : PostgREST rejoue sans fin une transaction 40001.
 begin;
 
 create table public.hotel_automation_settings (
@@ -251,7 +252,7 @@ begin
   insert into public.hotel_automation_settings(hotel_id, organization_id) values (p_hotel_id, v_org) on conflict (hotel_id) do nothing;
   select * into v from public.hotel_automation_settings where hotel_id = p_hotel_id for update;
   -- Version 0 = « aucun réglage lu » : valable seulement si la ligne vient d'être créée.
-  if p_version is not null and v.version <> greatest(p_version, 1) then raise exception 'VERSION_CONFLICT' using errcode = '40001'; end if;
+  if p_version is not null and v.version <> greatest(p_version, 1) then raise exception 'VERSION_CONFLICT' using errcode = 'P0001'; end if;
   return v;
 end $$;
 revoke all on function flowtym_private.lock_automation_settings(uuid, integer) from public, anon;
@@ -324,11 +325,11 @@ declare v_org uuid; v_id uuid; v_last uuid; v_settings public.hotel_automation_s
 begin
   v_settings := flowtym_private.lock_automation_settings(p_hotel_id, null); v_org := v_settings.organization_id;
   select r.id into v_last from public.hotel_automation_runs r where r.hotel_id = p_hotel_id order by r.sequence desc limit 1;
-  if v_last is distinct from p_expected_last_run then raise exception 'VERSION_CONFLICT' using errcode = '40001'; end if;
+  if v_last is distinct from p_expected_last_run then raise exception 'VERSION_CONFLICT' using errcode = 'P0001'; end if;
   -- Garde-fous modifiés ou arrêt enclenché pendant le calcul : le résultat n'est plus valable.
   if p_run->>'kind' = 'run' and (v_settings.guardrails is distinct from p_run->'guardrails'
      or (v_settings.emergency_stop and exists (select 1 from jsonb_array_elements(p_items) i where i->>'outcome' = 'would_apply'))) then
-    raise exception 'VERSION_CONFLICT' using errcode = '40001';
+    raise exception 'VERSION_CONFLICT' using errcode = 'P0001';
   end if;
   insert into public.hotel_automation_runs(organization_id, hotel_id, kind, parent_run_id, mode, status, guardrails, counts, reconciliation, actor_user_id)
   values (v_org, p_hotel_id, p_run->>'kind', (p_run->>'parent_run_id')::uuid, v_settings.mode, p_run->>'status', p_run->'guardrails', p_run->'counts', p_run->'reconciliation', (select auth.uid()))

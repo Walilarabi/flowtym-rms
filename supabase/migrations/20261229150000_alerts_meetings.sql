@@ -3,6 +3,7 @@
 --     écrit par déclencheur (aucun compte applicatif ne peut y écrire ni l'effacer).
 --  2. Réunions : photos de chiffres figées, décisions, plan d'actions, clôture immuable, addenda.
 -- Retour arrière : supprimer les tables et fonctions créées ici (aucune table existante modifiée).
+-- VERSION_CONFLICT porte le code P0001 et non 40001 : PostgREST rejoue sans fin une transaction 40001.
 begin;
 
 -- ---------------------------------------------------------------------------
@@ -206,7 +207,7 @@ language plpgsql security invoker set search_path = pg_catalog, public, flowtym_
 declare v_org uuid := flowtym_private.require_hotel_manager(p_hotel_id); v_old public.hotel_alert_settings; v_new public.hotel_alert_settings;
 begin
   select * into v_old from public.hotel_alert_settings where hotel_id = p_hotel_id for update;
-  if coalesce(v_old.version, 0) <> coalesce(p_version, 0) then raise exception 'VERSION_CONFLICT' using errcode = '40001'; end if;
+  if coalesce(v_old.version, 0) <> coalesce(p_version, 0) then raise exception 'VERSION_CONFLICT' using errcode = 'P0001'; end if;
   insert into public.hotel_alert_settings(hotel_id, organization_id, thresholds, disabled_rules, updated_by)
   values (p_hotel_id, v_org, p_thresholds, coalesce(p_disabled_rules, '{}'), (select auth.uid()))
   on conflict (hotel_id) do update set thresholds = excluded.thresholds, disabled_rules = excluded.disabled_rules,
@@ -285,7 +286,7 @@ begin
   if char_length(p_note) > 2000 then raise exception 'Note trop longue (2 000 caractères maximum)' using errcode = '22023'; end if;
   select * into v from public.hotel_alerts where id = p_alert_id and hotel_id = p_hotel_id for update;
   if not found then raise exception 'NOT_FOUND' using errcode = 'P0002'; end if;
-  if v.version <> p_version then raise exception 'VERSION_CONFLICT' using errcode = '40001'; end if;
+  if v.version <> p_version then raise exception 'VERSION_CONFLICT' using errcode = 'P0001'; end if;
   if v.status = 'resolved' then raise exception 'Une alerte résolue ne se modifie plus' using errcode = '22023'; end if;
   perform set_config('flowtym.alert_note', coalesce(btrim(p_note), ''), true);
   if p_action = 'acknowledge' then
@@ -534,7 +535,7 @@ declare v_org uuid := flowtym_private.require_hotel_manager(p_hotel_id); v publi
 begin
   select * into v from public.hotel_revenue_meetings where id = p_meeting_id and hotel_id = p_hotel_id for update;
   if not found then raise exception 'NOT_FOUND' using errcode = 'P0002'; end if;
-  if v.version <> p_version then raise exception 'VERSION_CONFLICT' using errcode = '40001'; end if;
+  if v.version <> p_version then raise exception 'VERSION_CONFLICT' using errcode = 'P0001'; end if;
   insert into public.hotel_meeting_snapshots(organization_id, hotel_id, meeting_id, snapshot) values (v_org, p_hotel_id, p_meeting_id, p_snapshot);
   update public.hotel_revenue_meetings set status = 'prepared' where id = p_meeting_id returning * into v;
   return v;
