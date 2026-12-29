@@ -8,7 +8,7 @@ import { isVersionConflict } from "./lib/budgetLanding.ts";
 import { dbError, hotelToday, isIsoDate, isManager, ko, ok, type HotelContext, type HotelModule, type ModuleResult } from "./types.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const LIST = "id,name,reference,arrival,departure,room_nights,peak_rooms,currency,proposed_rate,option_date,release_date,cutoff_date,status,decision,decided_rate,decided_at,in_pms,version,updated_at";
+const LIST = "id,name,reference,arrival,departure,room_nights,peak_rooms,currency,proposed_rate,option_date,release_date,cutoff_date,status,decision,decided_rate,decided_at,in_pms,version,inputs_version,updated_at";
 const OPEN = ["inquiry", "offered", "option"];
 const MAX_SHIFT = 14;
 const conflict = () => ko("Ce dossier a été modifié entre-temps. Rechargez-le avant de recommencer.", 409, { code: "VERSION_CONFLICT" });
@@ -164,7 +164,7 @@ export const groupsModule: HotelModule = async (ctx) => {
   if (method === "GET" && path === "") {
     const [requests, analyses, types, params] = await Promise.all([
       readAllPages(() => supabase.from("hotel_group_requests").select(LIST).eq("hotel_id", hotel.id).order("arrival", { ascending: false }).order("id"), { maxRows: 5000 }),
-      readAllPages(() => supabase.from("hotel_group_analyses").select("id,request_id,request_version,proposal,target_rate,created_at").eq("hotel_id", hotel.id).order("created_at").order("id"), { maxRows: 50_000 }),
+      readAllPages(() => supabase.from("hotel_group_analyses").select("id,request_id,inputs_version,proposal,target_rate,created_at").eq("hotel_id", hotel.id).order("created_at").order("id"), { maxRows: 50_000 }),
       supabase.from("hotel_room_types").select("id,code,name,rooms_count").eq("hotel_id", hotel.id).order("name"),
       supabase.from("hotel_parameters_profiles").select("distribution_cost_pct").eq("hotel_id", hotel.id).maybeSingle(),
     ]);
@@ -177,7 +177,7 @@ export const groupsModule: HotelModule = async (ctx) => {
         const a = latest.get(r.id) ?? null;
         const deadlines = !OPEN.includes(r.status) && r.status !== "confirmed" ? [] : ([["option", OPEN.includes(r.status) ? r.option_date : null], ["cutoff", r.cutoff_date], ["release", r.release_date]] as const)
           .filter(([, d]) => d).map(([kind, d]) => ({ kind, date: d as string, days: daysBetween(today, d as string) }));
-        return { ...r, deadlines, analysis: a && { proposal: a.proposal, targetRate: n(a.target_rate), createdAt: a.created_at, current: a.request_version === r.version } };
+        return { ...r, deadlines, analysis: a && { proposal: a.proposal, targetRate: n(a.target_rate), createdAt: a.created_at, current: a.inputs_version === r.inputs_version } };
       }),
     });
   }
@@ -209,7 +209,7 @@ export const groupsModule: HotelModule = async (ctx) => {
     if (events.error || last.error) return dbError(events.error ?? last.error, "Lecture du dossier");
     return ok({ request, analysis: last.data, events: (events.data ?? []).map((e: Row) => {
       const before = e.before_state as Row | null, after = e.after_state as Row;
-      const ignored = ["version", "updated_at", "updated_by", "decided_at", "room_nights", "peak_rooms"];
+      const ignored = ["version", "inputs_version", "updated_at", "updated_by", "decided_at", "room_nights", "peak_rooms"];
       return { id: e.id, action: e.action, version: e.request_version, reason: e.reason_text, at: e.created_at, actor: (e.users as Row | null)?.full_name ?? null,
         status: after.status, decision: after.decision, rate: n(after.decided_rate),
         changed: before ? Object.keys(after).filter((k) => !ignored.includes(k) && JSON.stringify(before[k]) !== JSON.stringify(after[k])) : [] };
@@ -224,9 +224,9 @@ export const groupsModule: HotelModule = async (ctx) => {
     const r = await computeAnalysis(ctx, toInput(request), request.id, request.in_pms, body);
     if (!r.ok) return r.result;
     const { data, error: e } = await supabase.from("hotel_group_analyses").insert({
-      organization_id: hotel.organization_id, hotel_id: hotel.id, request_id: request.id, request_version: request.version, engine_version: GROUP_ENGINE_VERSION,
+      organization_id: hotel.organization_id, hotel_id: hotel.id, request_id: request.id, inputs_version: request.inputs_version, engine_version: GROUP_ENGINE_VERSION,
       proposal: r.value.analysis.proposal, target_rate: r.value.analysis.targetRate, result: r.value, created_by: ctx.profile.id,
-    }).select("id,request_version,created_at").single();
+    }).select("id,created_at").single();
     return e ? dbError(e, "Enregistrement de l'analyse") : ok({ saved: true, analysisId: data.id, ...r.value }, 201);
   }
   if (m[2] === "decision") {

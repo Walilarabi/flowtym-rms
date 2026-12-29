@@ -41,6 +41,8 @@ create table if not exists public.hotel_group_requests (
   decided_rate numeric(12,2),
   decided_at timestamptz,
   version integer not null default 1,
+  -- Avance seulement quand les données du calcul changent : un changement de statut ne périme pas l'analyse.
+  inputs_version integer not null default 1,
   created_by uuid references public.users(id) on delete set null,
   updated_by uuid references public.users(id) on delete set null,
   created_at timestamptz not null default now(),
@@ -79,7 +81,7 @@ create table if not exists public.hotel_group_analyses (
   organization_id uuid not null,
   hotel_id uuid not null,
   request_id uuid not null,
-  request_version integer not null,
+  inputs_version integer not null,
   engine_version text not null,
   proposal text not null,
   target_rate numeric(12,2),
@@ -216,7 +218,7 @@ begin
       transient_distribution_pct = v_in.transient_distribution_pct, transient_ancillary_margin = v_in.transient_ancillary_margin,
       max_negotiation_gap_pct = coalesce(v_in.max_negotiation_gap_pct, 25), option_date = v_in.option_date, release_date = v_in.release_date,
       cutoff_date = v_in.cutoff_date, deposit_terms = v_in.deposit_terms, notes = v_in.notes, in_pms = coalesce(v_in.in_pms, false),
-      decision = null, decided_rate = null, decided_at = null, version = version + 1, updated_by = v_uid, updated_at = now()
+      decision = null, decided_rate = null, decided_at = null, version = version + 1, inputs_version = inputs_version + 1, updated_by = v_uid, updated_at = now()
     where id = p_id returning * into v_after;
   end if;
   insert into public.hotel_group_events(organization_id, hotel_id, request_id, request_version, action, before_state, after_state, reason_text, actor_user_id)
@@ -279,11 +281,10 @@ begin
   if p_decision is null or p_decision not in ('accept','negotiate','decline') then raise exception 'Décision inconnue.' using errcode = '22023'; end if;
   if char_length(btrim(coalesce(p_reason, ''))) < 3 then raise exception 'Un motif est obligatoire.' using errcode = '22023'; end if;
   if p_decision <> 'decline' and (p_rate is null or p_rate <= 0) then raise exception 'Indiquez le tarif retenu.' using errcode = '22023'; end if;
-  if not exists (select 1 from public.hotel_group_analyses a where a.id = p_analysis_id and a.request_id = p_id and a.request_version = v_before.version) then
+  if not exists (select 1 from public.hotel_group_analyses a where a.id = p_analysis_id and a.request_id = p_id and a.inputs_version = v_before.inputs_version) then
     raise exception 'Aucune analyse enregistrée pour cette version du dossier : relancez l''analyse.' using errcode = '22023';
   end if;
-  -- La version ne change pas : l'analyse reste rattachée aux données sur lesquelles on a décidé.
-  update public.hotel_group_requests set decision = p_decision, decided_rate = case when p_decision = 'decline' then null else p_rate end, decided_at = now(),
+  update public.hotel_group_requests set decision = p_decision, decided_rate = case when p_decision = 'decline' then null else p_rate end, decided_at = now(), version = version + 1,
     status = case when p_decision = 'decline' then 'declined' when status = 'inquiry' then 'offered' else status end,
     updated_by = v_uid, updated_at = now()
   where id = p_id returning * into v_after;

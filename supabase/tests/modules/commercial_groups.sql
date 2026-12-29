@@ -51,21 +51,25 @@ begin
   perform pg_temp.refused(format('select public.change_group_status(%L,%L,1,''confirmed'')', h, g.id), 'accepter');
   perform pg_temp.refused(format('select public.change_group_status(%L,%L,1,''lost'')', h, g.id), 'motif');
   perform pg_temp.refused(format('select public.decide_group_request(%L,%L,1,%L,''accept'',90,''bon dossier'')', h, g.id, gen_random_uuid()), 'Aucune analyse');
-  insert into public.hotel_group_analyses(organization_id, hotel_id, request_id, request_version, engine_version, proposal, result, created_by)
+  insert into public.hotel_group_analyses(organization_id, hotel_id, request_id, inputs_version, engine_version, proposal, result, created_by)
   values (g.organization_id, h, g.id, 1, 't', 'accept', '{}', current_setting('t.rm')::uuid) returning id into a;
   perform pg_temp.refused(format('select public.decide_group_request(%L,%L,1,%L,''accept'',90,'''')', h, g.id, a), 'motif');
   perform pg_temp.refused(format('select public.decide_group_request(%L,%L,1,%L,''accept'',null,''bon dossier'')', h, g.id, a), 'tarif');
   g := public.decide_group_request(h, g.id, 1, a, 'accept', 95, 'bon dossier');
-  if g.status <> 'offered' or g.decided_rate <> 95 or g.version <> 1 then raise exception 'T1 décision %', g; end if;
+  if g.status <> 'offered' or g.decided_rate <> 95 or g.version <> 2 then raise exception 'T1 décision %', g; end if;
+  -- Un changement de statut garde la décision et l'analyse ; il reste possible de décider à nouveau.
+  g := public.change_group_status(h, g.id, 2, 'option');
+  if g.decision <> 'accept' or g.inputs_version <> 1 then raise exception 'T1 statut'; end if;
+  g := public.decide_group_request(h, g.id, 3, a, 'accept', 96, 'tarif revu');
   -- Une modification annule la décision ; l'ancienne analyse ne vaut plus.
-  g := public.save_group_request(h, g.id, 1, pg_temp.payload('{"proposed_rate":80}'));
-  if g.decision is not null or g.version <> 2 then raise exception 'T1 décision conservée après modification'; end if;
-  perform pg_temp.refused(format('select public.decide_group_request(%L,%L,2,%L,''accept'',90,''bon dossier'')', h, g.id, a), 'Aucune analyse');
-  g := public.change_group_status(h, g.id, 2, 'lost', 'parti ailleurs');
-  perform pg_temp.refused(format(q, quote_literal(g.id), 3, '{}'), 'clos');
-  g := public.change_group_status(h, g.id, 3, 'inquiry', 'relance du client');
+  g := public.save_group_request(h, g.id, 4, pg_temp.payload('{"proposed_rate":80}'));
+  if g.decision is not null or g.version <> 5 then raise exception 'T1 décision conservée après modification'; end if;
+  perform pg_temp.refused(format('select public.decide_group_request(%L,%L,5,%L,''accept'',90,''bon dossier'')', h, g.id, a), 'Aucune analyse');
+  g := public.change_group_status(h, g.id, 5, 'lost', 'parti ailleurs');
+  perform pg_temp.refused(format(q, quote_literal(g.id), 6, '{}'), 'clos');
+  g := public.change_group_status(h, g.id, 6, 'inquiry', 'relance du client');
   select count(*) into n from public.hotel_group_events where request_id = g.id;
-  if n <> 5 then raise exception 'T1 journal attendu 5, obtenu %', n; end if;
+  if n <> 7 then raise exception 'T1 journal attendu 7, obtenu %', n; end if;
   perform pg_temp.refused('update public.hotel_group_events set reason_text = ''x''', '42501');
   perform pg_temp.refused('delete from public.hotel_group_events', '42501');
   perform pg_temp.refused('update public.hotel_group_analyses set proposal = ''decline''', '42501');
@@ -90,7 +94,7 @@ begin
   select (select count(*) from public.hotel_group_requests) + (select count(*) from public.hotel_group_events) + (select count(*) from public.hotel_group_analyses) into n;
   if n <> 0 then raise exception 'T3 fuite inter-organisation'; end if;
   perform pg_temp.refused(format('select public.save_group_request(%L,null,null,pg_temp.payload())', h), 'HOTEL_NOT_FOUND|HOTEL_SCOPE_FORBIDDEN');
-  perform pg_temp.refused(format('insert into public.hotel_group_analyses(organization_id,hotel_id,request_id,request_version,engine_version,proposal,result,created_by) values (%L,%L,%L,1,''t'',''accept'',''{}'',%L)',
+  perform pg_temp.refused(format('insert into public.hotel_group_analyses(organization_id,hotel_id,request_id,inputs_version,engine_version,proposal,result,created_by) values (%L,%L,%L,1,''t'',''accept'',''{}'',%L)',
     current_setting('t.o1'), h, current_setting('t.g'), current_setting('t.rmb')), '42501');
 end $$;
 reset role;

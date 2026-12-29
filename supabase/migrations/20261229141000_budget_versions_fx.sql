@@ -53,7 +53,8 @@ create table if not exists public.hotel_budget_version_lines (
     references public.hotel_budget_versions(id, hotel_id, organization_id) on delete cascade,
   constraint hotel_budget_version_lines_values_check check (
     extract(day from month) = 1 and rooms_sold >= 0 and room_revenue >= 0 and (rooms_sold > 0 or room_revenue = 0)
-    and segment ~ '^[[:alnum:]][[:alnum:] _./''-]{0,39}$')
+    -- Pas de début interprétable comme formule par un tableur, pas de caractère de contrôle.
+    and char_length(btrim(segment)) between 1 and 40 and left(segment, 1) !~ '[-=+@''[:space:]]' and segment !~ '[[:cntrl:]]')
 );
 create index if not exists hotel_budget_version_lines_hotel_idx on public.hotel_budget_version_lines (hotel_id, month);
 create index if not exists hotel_budget_version_lines_org_idx on public.hotel_budget_version_lines (organization_id);

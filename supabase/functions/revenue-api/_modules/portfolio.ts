@@ -7,8 +7,8 @@ import { loadLandingNights } from "./lib/budgetLanding.ts";
 import { dbError, hotelToday, isIsoDate, isManager, ko, ok, type HotelContext, type ModuleHotel, type OrgContext, type OrgModule } from "./types.ts";
 
 const HOTEL_COLUMNS = "id,organization_id,name,city,room_count,timezone,currency,rate_floor,rate_ceiling,max_rate_change_pct,segment";
-/** Hôtels par appel : l'interface enchaîne les lots, aucune requête ne porte tout le portefeuille. */
-export const MAX_HOTELS_PER_CALL = 5;
+/** Hôtels par appel : l'interface enchaîne de petits lots, pour rester loin de la limite de calcul d'une fonction Edge. */
+export const MAX_HOTELS_PER_CALL = 2;
 const CONCURRENCY = 2;
 const PERIODS = ["month", "next_month", "next30", "next90"] as const;
 type Period = (typeof PERIODS)[number];
@@ -48,12 +48,15 @@ async function summarize(ctx: OrgContext, hotel: ModuleHotel, period: Period): P
   if (pastMissing) alerts.push(`${pastMissing} nuit(s) passée(s) sans réalisé`);
   if (future.length && sources.reservations === null) alerts.push("Carnet indisponible : aucune source de réservations complète");
   else if (sources.reservationsAsOf && ctx.now().getTime() - Date.parse(sources.reservationsAsOf) > 48 * 3_600_000) alerts.push("Dernier export de réservations de plus de 48 h");
+  const noRevenue = nights.filter((n) => n.rooms !== null && n.revenue === null).length;
+  if (noRevenue) alerts.push(`CA inconnu pour ${noRevenue} nuit(s) au carnet`);
   if (noForecast) alerts.push(`Prévision absente pour ${noForecast} nuit(s)`);
   if (r.wholeMonths.length && !budgetKnown) alerts.push("Aucun budget pour ce mois");
   if (positions.some((n) => n.lastYear === null)) alerts.push("Comparaison N-1 incomplète");
   return {
     ...base,
-    current: total(capKnown && nights.every((n) => n.rooms !== null && n.revenue !== null), sum(nights, (n) => n.rooms), sum(nights, (n) => n.revenue), cap),
+    current: noRevenue ? { ...total(capKnown && nights.every((n) => n.rooms !== null), sum(nights, (n) => n.rooms), 0, cap), revenue: null }
+      : total(capKnown && nights.every((n) => n.rooms !== null), sum(nights, (n) => n.rooms), sum(nights, (n) => n.revenue), cap),
     landing: total(capKnown && landed.every((n) => n.rooms !== null && n.revenue !== null), sum(landed, (n) => n.rooms), sum(landed, (n) => n.revenue), cap),
     lastYear: total(positions.length > 0 && positions.every((n) => n.lastYear !== null && n.lastYear.revenue !== null), sum(positions, (n) => n.lastYear?.rooms ?? null), sum(positions, (n) => n.lastYear?.revenue ?? null), sum(positions, (n) => n.lastYear?.capacity ?? null)),
     budget: budgetKnown ? { rooms: sum(budget as Performance[], (b) => b.rooms), revenue: sum(budget as Performance[], (b) => b.revenue), capacity: hotel.room_count === null ? null : sum(r.wholeMonths, (m) => Number(hotel.room_count) * daysInMonth(m)) } : NONE,
