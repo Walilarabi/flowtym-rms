@@ -77,7 +77,7 @@ async function demandRoute(ctx: HotelContext): Promise<ModuleResult> {
   return ok({
     from: r.from, to: r.to, nights: [...demand.nights.values()].map((n) => {
       const f = demand.forecast.get(n.date);
-      return { date: n.date, rooms: n.rooms, capacity: n.capacity, occupancyPct: occupancy(n.rooms, n.capacity), overbooked: n.rooms !== null && n.capacity !== null && n.rooms > n.capacity, pickup7: n.pickup7,
+      return { date: n.date, rooms: n.rooms, capacity: n.capacity, occupancyPct: occupancy(n.rooms, n.capacity), overbooked: n.rooms !== null && n.capacity !== null && n.rooms + n.heldRooms > n.capacity, pickup7: n.pickup7,
         forecastPct: occupancy(f?.p50, n.capacity), forecastLowPct: occupancy(f?.p10, n.capacity), forecastHighPct: occupancy(f?.p90, n.capacity) };
     }),
     sources: {

@@ -16,8 +16,8 @@ import { Alert, datesOf, field, freshness, HEAT_HELP, HEAT_LABELS, heatScale, he
 const VIEWS: Array<[CalendarView, string]> = [['day', 'Jour'], ['week', 'Semaine'], ['month', 'Mois'], ['year', 'Année']];
 type Open = { kind: 'night'; roomTypeId: string; date: string } | { kind: 'edit'; scope: EditScope } | { kind: 'lock' } | { kind: 'reject' } | { kind: 'limits' } | null;
 
-export default function CalendarTab({ supabase, hotel, showToast }: ModuleViewProps) {
-  const [view, setView] = useState<CalendarView>('month'), [anchor, setAnchor] = useState(todayIso), [roomId, setRoomId] = useState(''), [planId, setPlanId] = useState('');
+export default function CalendarTab({ supabase, hotel, showToast, initialPeriod }: ModuleViewProps) {
+  const [view, setView] = useState<CalendarView>(() => initialPeriod && datesOf(initialPeriod.from, initialPeriod.to).length <= 7 ? 'week' : 'month'), [anchor, setAnchor] = useState(() => initialPeriod?.from ?? todayIso()), [roomId, setRoomId] = useState(''), [planId, setPlanId] = useState('');
   const [mode, setMode] = useState<HeatMode>('rate'), [selected, setSelected] = useState<Set<string>>(new Set()), [last, setLast] = useState<string | null>(null), [selecting, setSelecting] = useState(false), [open, setOpen] = useState<Open>(null);
   const period = useMemo(() => periodOf(view, anchor), [view, anchor]);
   // Une année peut ne charger qu'une typologie ; ailleurs, toutes sont lues pour passer de l'une à l'autre sans attendre.

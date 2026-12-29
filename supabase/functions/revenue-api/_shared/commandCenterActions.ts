@@ -49,7 +49,7 @@ export function findOpportunities(input: Input, alerts: StoredAlert[]): Opportun
     const rate = input.ownReference.get(f.date), p = position.get(f.date), leadDays = daysBetween(input.today, f.date);
     if (f.p50 === null || !rate || !p || p.rooms === null || !f.capacity || leadDays < 0) continue;
     const occ = calculateOccupancyPct(Math.min(f.p50, f.capacity), f.capacity) as number, m = market.get(f.date), useMarket = !!m && m.median !== null && m.available >= OPPORTUNITY.minCompset;
-    const ref = useMarket ? m!.median as number : own[`${isWeekend(f.date)}`], index = ref === null ? null : calculatePublishedRateIndex(rate, ref), remaining = f.capacity - p.rooms;
+    const ref = useMarket ? m!.median as number : own[`${isWeekend(f.date)}`], index = ref === null ? null : calculatePublishedRateIndex(rate, ref), remaining = f.capacity - p.rooms - (p.heldRooms ?? 0);
     if (ref === null || index === null || remaining <= 0) continue;
     const hit = { date: f.date, occ, own: rate, ref, gapPct: index - 100, remaining, market: useMarket };
     if (occ >= OPPORTUNITY.strongPct && index < OPPORTUNITY.lowIndex) raise.push({ ...hit, magnitude: Math.min(1, 0.3 + (100 - index) / 50 + (occ - OPPORTUNITY.strongPct) / 60) });

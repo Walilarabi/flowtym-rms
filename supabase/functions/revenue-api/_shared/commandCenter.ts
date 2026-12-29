@@ -47,6 +47,8 @@ export function resolvePeriod(horizon: string, today: string, from?: string | nu
 // ---------------------------------------------------------------------------
 export type CommandNight = LandingNight & {
   expectedRooms: number | null;
+  /** Chambres tenues par des réservations écartées de la demande : hors carnet, mais pas à vendre. */
+  heldRooms?: number;
   pickup1: number | null; pickup7: number | null; pickup30: number | null;
   /** N-1 définitif, 364 jours plus tôt (même jour de semaine). */
   lastYear: { date: string; rooms: number; revenue: number | null; capacity: number | null } | null;
@@ -84,7 +86,7 @@ export function positionOf(nights: CommandNight[]): Position {
     nights: nights.length, pastNights: nights.length - future.length, futureNights: future.length,
     unknownNights: nights.filter((n) => n.rooms === null).length,
     overCapacityNights: nights.filter((n) => n.rooms !== null && n.capacity !== null && n.rooms > n.capacity).length,
-    remaining: sumKnown(future, (n) => n.rooms === null || n.capacity === null ? null : Math.max(0, n.capacity - n.rooms)),
+    remaining: sumKnown(future, (n) => n.rooms === null || n.capacity === null ? null : Math.max(0, n.capacity - n.rooms - (n.heldRooms ?? 0))),
   };
 }
 

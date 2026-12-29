@@ -4,7 +4,7 @@ Un carnet contient parfois des réservations que l'hôtelier sait fausses ou pre
 décide lesquelles comptent dans la demande. Il est **réglé par hôtel** et éteint par défaut.
 
 Statut : **modèle implémenté**, testé sur données synthétiques, rejoué sur un export réel. Non calibré, non déployé ;
-migration `20261229200000_booking_screening.sql` non appliquée à la base réelle.
+migration `20261229210000_booking_screening.sql` non appliquée à la base réelle.
 
 ## Règles, par ordre de priorité
 

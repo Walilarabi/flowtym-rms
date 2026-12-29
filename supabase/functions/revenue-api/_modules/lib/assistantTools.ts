@@ -38,7 +38,7 @@ const position: Executor = async (run) => {
   ];
   for (const [key, order, name] of [["low", "asc", "creuse"], ["high", "desc", "remplie"]] as const) rankBy(p.nights, occupancyOf, order, 5).forEach((n, i) => {
     const at = { from: n.date, to: n.date, nature: "computed" as const };
-    out.push(f(`position.${key}.${i + 1}.occupancy`, `Occupation, nuit la plus ${name} n° ${i + 1}`, occupancyOf(n), "pct", at), f(`position.${key}.${i + 1}.left`, "Chambres libres", n.rooms === null || n.capacity === null ? null : Math.max(0, n.capacity - n.rooms), "rooms", at));
+    out.push(f(`position.${key}.${i + 1}.occupancy`, `Occupation, nuit la plus ${name} n° ${i + 1}`, occupancyOf(n), "pct", at), f(`position.${key}.${i + 1}.left`, "Chambres libres", n.rooms === null || n.capacity === null ? null : Math.max(0, n.capacity - n.rooms - n.heldRooms), "rooms", at));
   });
   return { facts: out, rows: p.nights.map((n) => ({ date: n.date, past: n.past, capacity: n.capacity, rooms: n.rooms, revenue: n.revenue, last_year_rooms: n.lastYear?.rooms ?? null })), unavailable: missingOf(p.unavailable.filter((u) => ["carnet", "réalisé"].includes(u.field))), tabs: ["command"] };
 };

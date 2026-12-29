@@ -5,7 +5,7 @@ import { detectRateChanges, summarizePositioning } from "../../_shared/compset.t
 import { daysBetween, shiftDate } from "../../_shared/demandForecast.ts";
 import { currentStates } from "../../_shared/importedData.ts";
 import { calculateVariationPct } from "../../_shared/kpi.ts";
-import { loadReservationWindow } from "../../_shared/reservationWindow.ts";
+import { loadDemandWindow } from "../../_shared/demandWindow.ts";
 import { untrusted } from "../../_shared/assistantText.ts";
 import { alertsModule } from "../alerts.ts";
 import { compsetModule } from "../compset.ts";
@@ -129,13 +129,13 @@ const groups: Executor = async (run) => {
 
 const channels: Executor = async (run) => {
   const { ctx, today } = run, asOf = ctx.now().toISOString(), from = shiftDate(today, -365), to = shiftDate(today, -1);
-  const [load, source, w, y] = await Promise.all([loadReservationWindow(ctx.supabase, ctx.hotel.id, { startDate: from, endDate: to, asOf, sinceIso: asOf }), configuredReservationSource(ctx), window(run, today, today), loadYieldContext(ctx)]);
+  const [[load, source], w, y] = await Promise.all([configuredReservationSource(ctx).then(async (ref) => [await loadDemandWindow(ctx.supabase, ctx.hotel, { startDate: from, endDate: to, asOf, sinceIso: asOf }, ref), ref] as const), window(run, today, today), loadYieldContext(ctx)]);
   if (load.status !== "ok") { if (load.status === "error" || load.status === "truncated") throw new LoadError(load.error.message, 413); }
   const events = load.status === "ok" ? load.window.events : [], systems = [...new Set(events.map((e) => e.source_system))], reference = source ?? (systems.length === 1 ? systems[0] : null), byChannel = new Map<string, number>();
   let skipped = 0, seen: string | null = null;
   // deno-lint-ignore no-explicit-any
   for (const s of currentStates(events as any, ctx.now().getTime()).values()) {
-    if (s.source_system !== reference || ["cancelled", "no_show", "tentative"].includes(String(s.status)) || s.arrival_date < from || s.arrival_date > to) continue;
+    if (s.source_system !== reference || ["cancelled", "no_show", "tentative", "screened"].includes(String(s.status)) || s.arrival_date < from || s.arrival_date > to) continue;
     const revenue = s.room_revenue === null || s.room_revenue === undefined ? NaN : Number(s.room_revenue);
     if (s.revenue_basis !== "net_of_tax" || !Number.isFinite(revenue) || (s.currency && s.currency !== ctx.hotel.currency)) { skipped++; continue; }
     if (!seen || s.observed_at > seen) seen = s.observed_at;

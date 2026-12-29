@@ -3,7 +3,8 @@ import type { CommandNight, Period } from "../../_shared/commandCenter.ts";
 import { dailyBook, lastYearCoverage, lastYearKeeper, matches, type BookFilter, type Commission } from "../../_shared/commandCenterBook.ts";
 import { shiftDate } from "../../_shared/demandForecast.ts";
 import { chooseReferenceSource, currentStates, type ReservationEventRow } from "../../_shared/importedData.ts";
-import { loadReservationWindow } from "../../_shared/reservationWindow.ts";
+import { loadDemandWindow } from "../../_shared/demandWindow.ts";
+import { heldRooms } from "../../_shared/bookingScreening.ts";
 import { hotelToday, ko, type HotelContext, type ModuleResult } from "../types.ts";
 import { loadLandingNights } from "./budgetLanding.ts";
 import { configuredReservationSource, loadNightlyPosition, type NightlyPosition } from "./nightly.ts";
@@ -22,35 +23,39 @@ export async function loadHotelNights(ctx: Ctx, period: Pick<Period, "from" | "t
     if (!r.ok) return r;
     return { ok: true, value: { today: r.value.today, sources: r.value.sources, modelVersion: null, unavailable: r.value.unavailable, stage: "position", nights: r.value.nights.map((n) => ({
       date: n.date, past: n.past, capacity: n.capacity, rooms: n.rooms, revenue: n.revenue, p10: null, p50: null, p90: null, forecastRevenue: null, forecastAdr: null,
-      sameLeadRooms: n.lastYearSameLead?.rooms ?? null, sameLeadRevenue: n.lastYearSameLead?.revenue ?? null, expectedRooms: null, pickup1: n.pickup1, pickup7: n.pickup7, pickup30: n.pickup30, lastYear: n.lastYear,
+      sameLeadRooms: n.lastYearSameLead?.rooms ?? null, sameLeadRevenue: n.lastYearSameLead?.revenue ?? null, expectedRooms: null, heldRooms: n.heldRooms, pickup1: n.pickup1, pickup7: n.pickup7, pickup30: n.pickup30, lastYear: n.lastYear,
     })) } };
   }
   const r = await loadLandingNights(ctx, from, to, { withLastYear: true });
   if (!r.ok) return r;
   const v = r.value;
   return { ok: true, value: { today: v.today, sources: v.sources, modelVersion: v.modelVersion, unavailable: v.unavailable, stage: "full",
-    nights: v.nights.map((n, i) => { const p = v.positions[i]; return { ...n, expectedRooms: p.expectedRooms, pickup1: p.pickup1, pickup7: p.pickup7, pickup30: p.pickup30, lastYear: p.lastYear }; }) } };
+    nights: v.nights.map((n, i) => { const p = v.positions[i]; return { ...n, expectedRooms: p.expectedRooms, heldRooms: p.heldRooms, pickup1: p.pickup1, pickup7: p.pickup7, pickup30: p.pickup30, lastYear: p.lastYear }; }) } };
 }
 
 export type Book = {
   today: string; nowMs: number; reference: string | null; reason: string | null; exportAt: string | null;
   states: ReservationEventRow[];
+  /** Chambres tenues, nuit par nuit, par des réservations écartées de la demande. */
+  held: (keep: (s: ReservationEventRow) => boolean) => Map<string, number>;
   /** État du carnet il y a n jours ; null si aucun export n'a été observé à cette date (48 h de tolérance, comme nightly.ts). */
   back: (days: number) => ReservationEventRow[] | null;
 };
 /** Réservations de la source de référence touchant la période, à l'état connu maintenant. */
 export async function loadBook(ctx: Ctx, from: string, to: string): Promise<Book> {
   const now = ctx.now(), nowMs = now.getTime(), today = hotelToday(now, ctx.hotel.timezone);
-  const [configured, load] = await Promise.all([configuredReservationSource(ctx),
-    loadReservationWindow(ctx.supabase, ctx.hotel.id, { startDate: from, endDate: to, asOf: now.toISOString(), sinceIso: new Date(nowMs - 32 * 86_400_000).toISOString() })]);
+  const configured = await configuredReservationSource(ctx);
+  const load = await loadDemandWindow(ctx.supabase, ctx.hotel, { startDate: from, endDate: to, asOf: now.toISOString(), sinceIso: new Date(nowMs - 32 * 86_400_000).toISOString() }, configured);
   if (load.status === "error" || load.status === "truncated") throw new LoadError(load.error.message, 413);
   const { referenceSource } = chooseReferenceSource(load.window.events, now.toISOString(), configured);
   const events = load.window.events.filter((e) => e.source_system === referenceSource);
   const observed = load.window.exports.filter((e) => e.sourceSystem === referenceSource).map((e) => Date.parse(e.observedAt));
+  const states = [...currentStates(events, nowMs).values()], byKey = new Map(states.map((s) => [s.reservation_key, s]));
   return {
     today, nowMs, reference: referenceSource, exportAt: observed.length ? new Date(Math.max(...observed)).toISOString() : null,
     reason: referenceSource ? null : "Aucune source de réservations complète (PMS) : importez l'export PMS et désignez la source de référence.",
-    states: [...currentStates(events, nowMs).values()],
+    states,
+    held: (keep) => heldRooms(load.window.screening.excluded.filter((e) => { const s = byKey.get(e.reservationKey); return !!s && keep(s); }), referenceSource),
     back: (days) => {
       const t = nowMs - days * 86_400_000, seen = observed.filter((o) => o <= t);
       return !referenceSource || !seen.length || t - Math.max(...seen) > 48 * 3_600_000 ? null : [...currentStates(events, t).values()];
@@ -91,6 +96,7 @@ export async function loadFilteredNights(ctx: Ctx, period: Period, filter: BookF
   const final = lyCheck?.ok ? dailyBook(own, lyFrom, lyTo, currency) : null, sameLead = lyCheck?.ok ? dailyBook(own, lyFrom, lyTo, currency, lastYearKeeper(today, book.nowMs)) : null;
   const older = [1, 7, 30].map((d) => { const s = book.back(d); return s && dailyBook(s.filter((x) => matches(x, filter)), from, to, currency); });
   const ooo = new Map<string, number>(overrides.map((o) => [o.stay_date, num(o.out_of_order_rooms) ?? 0]));
+  const held = book.held((s) => matches(s, filter));
   const total = shareOnly ? null : num(types[0]?.rooms_count);
   if (book.reason) unavailable.push({ field: "carnet", reason: book.reason });
   if (shareOnly) unavailable.push({ field: "occupation", reason: `Un ${filter.channel !== null ? "canal" : "segment"} n'a pas de capacité propre : occupation, RevPAR et chambres restantes n'ont pas de sens sous ce filtre. Lisez les nuitées, l'ADR et le CA.` });
@@ -104,7 +110,7 @@ export async function loadFilteredNights(ctx: Ctx, period: Period, filter: BookF
     const capacity = total === null ? null : Math.max(0, total - (ooo.get(date) ?? 0));
     const delta = (i: number) => { const o = older[i]?.get(date); return past || !o || !c ? null : c.rooms - o.rooms; };
     nights.push({ date, past, capacity, rooms: c?.rooms ?? null, revenue: c?.revenue ?? null, p10: null, p50: null, p90: null, forecastRevenue: null, forecastAdr: null,
-      sameLeadRooms: s?.rooms ?? null, sameLeadRevenue: s?.revenue ?? null, expectedRooms: null, pickup1: delta(0), pickup7: delta(1), pickup30: delta(2),
+      sameLeadRooms: s?.rooms ?? null, sameLeadRevenue: s?.revenue ?? null, expectedRooms: null, heldRooms: past ? 0 : held.get(date) ?? 0, pickup1: delta(0), pickup7: delta(1), pickup30: delta(2),
       lastYear: l ? { date: ly, rooms: l.rooms, revenue: l.revenue, capacity: total } : null });
   }
   return { today, nights, modelVersion: null, unavailable, stage: "full", sources: { reservations: book.reference, reservationsStatus: book.reference ? "configured" : "partial_sources_only", reservationsAsOf: book.exportAt, historyAsOf: null } };

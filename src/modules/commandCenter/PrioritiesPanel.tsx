@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { cx, EmptyState, Panel } from '../../components/ui/primitives';
-import type { NavTab } from '../../components/layout/Sidebar';
+import type { ModuleViewProps } from '../types';
 import { asNavTab, navLabel, PriorityBadge, smallButton } from '../alerts/ui';
 import { NATURE_LABELS } from '../../../supabase/functions/revenue-api/_shared/commandCenterKpis.ts';
 import { stamp } from './format';
@@ -10,7 +10,7 @@ import type { PriorityItem, Priorities } from './types';
 const KIND: Record<PriorityItem['kind'], string> = { alert: 'Alerte', raise: 'Occasion de hausse', soft: 'Nuit à stimuler', recommendation: 'Recommandation', group: 'Groupe' };
 const FIRST = 3;
 
-const Item: React.FC<{ item: PriorityItem; onNavigate: (tab: NavTab) => void }> = ({ item: i, onNavigate }) => {
+const Item: React.FC<{ item: PriorityItem; onNavigate: ModuleViewProps['onNavigate'] }> = ({ item: i, onNavigate }) => {
   const tab = asNavTab(i.tab);
   return (
     <li className="px-5 py-3.5">
@@ -20,13 +20,13 @@ const Item: React.FC<{ item: PriorityItem; onNavigate: (tab: NavTab) => void }> 
       {i.figures.length > 0 && <dl className="mt-2 space-y-0.5 text-xs">{i.figures.slice(0, 4).map((f) => (
         <div key={f.label} className={cx('flex justify-between gap-x-3', f.value.length > 24 && 'flex-col')}><dt className="text-slate-500 dark:text-slate-400">{f.label}</dt><dd className="font-medium tabular-nums text-slate-800 dark:text-slate-100">{f.value}</dd></div>))}</dl>}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        {tab && <button type="button" onClick={() => onNavigate(tab)} aria-label={`Ouvrir ${navLabel(tab)} : ${i.title}`} className="-ml-1 inline-flex min-h-7 items-center gap-0.5 rounded px-1 text-[13px] font-semibold text-violet-700 hover:underline focus-visible:outline-2 focus-visible:outline-violet-500 dark:text-violet-300">Ouvrir {navLabel(tab)}<ChevronRight size={14} aria-hidden /></button>}
+        {tab && <button type="button" onClick={() => onNavigate(tab, i.from ? { from: i.from, to: i.to ?? i.from } : undefined)} aria-label={`Ouvrir ${navLabel(tab)} : ${i.title}`} className="-ml-1 inline-flex min-h-7 items-center gap-0.5 rounded px-1 text-[13px] font-semibold text-violet-700 hover:underline focus-visible:outline-2 focus-visible:outline-violet-500 dark:text-violet-300">Ouvrir {navLabel(tab)}<ChevronRight size={14} aria-hidden /></button>}
         <span className="text-xs text-slate-500 dark:text-slate-400" title={`${i.source}. ${NATURE_LABELS[i.nature]}.`}>{i.nature !== 'observed' && `${NATURE_LABELS[i.nature]}, `}{i.asOf ? stamp(i.asOf) : i.source}</span>
       </div>
     </li>
   );
 };
-export const PrioritiesPanel: React.FC<{ data: Priorities; checking: boolean; checkError: string | null; hotelWide: boolean; onNavigate: (tab: NavTab) => void }> = ({ data, checking, checkError, hotelWide, onNavigate }) => {
+export const PrioritiesPanel: React.FC<{ data: Priorities; checking: boolean; checkError: string | null; hotelWide: boolean; onNavigate: ModuleViewProps['onNavigate'] }> = ({ data, checking, checkError, hotelWide, onNavigate }) => {
   const [more, setMore] = useState(false), shown = more ? data.items : data.items.slice(0, FIRST), rest = data.items.length - FIRST;
   return (
     <Panel title="À traiter aujourd’hui" bodyClassName="p-0"

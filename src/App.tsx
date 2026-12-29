@@ -51,6 +51,7 @@ const RateIntelligenceView = React.lazy(() => import('./components/pricing/RateI
 const UserGuideView = React.lazy(() => import('./components/help/UserGuideView').then((module) => ({ default: module.UserGuideView })));
 const ReportsAndAutomationsHub = React.lazy(() => import('./components/reports/ReportsAndAutomationsHub').then((module) => ({ default: module.ReportsAndAutomationsHub })));
 import { MODULE_VIEWS, isModuleTab } from './modules/registry';
+import type { NavPeriod } from './modules/types';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
 const CommandPaletteModal = React.lazy(() => import('./components/modals/CommandPaletteModal').then((module) => ({ default: module.CommandPaletteModal })));
 const KeyboardShortcutsModal = React.lazy(() => import('./components/modals/KeyboardShortcutsModal').then((module) => ({ default: module.KeyboardShortcutsModal })));
@@ -81,7 +82,10 @@ export default function App() {
   };
 
   // Global Navigation State
-  const [activeTab, setActiveTab] = useState<NavTab>('flowboard');
+  const [activeTab, setTab] = useState<NavTab>('command');
+  const [navPeriod, setNavPeriod] = useState<NavPeriod | null>(null);
+  /** `period` : période à ouvrir ; oubliée dès qu'on change d'écran sans la préciser. */
+  const setActiveTab = (tab: NavTab, period?: NavPeriod) => { setTab(tab); setNavPeriod(period ?? null); };
   const [sidebarMode, setSidebarMode] = useState<SidebarMode>(getInitialSidebarMode);
 
   const handleSidebarModeChange = (newMode: SidebarMode) => {
@@ -780,6 +784,7 @@ export default function App() {
                 hotels={hotels}
                 onSelectHotel={(id) => handleFilterChange({ selectedHotelId: id })}
                 onNavigate={setActiveTab}
+                initialPeriod={navPeriod}
                 showToast={showToast}
               />
             );
