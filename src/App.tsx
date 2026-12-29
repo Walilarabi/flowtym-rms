@@ -569,15 +569,6 @@ export default function App() {
     showToast('Statut de surveillance RM mis à jour');
   };
 
-  const handleToggleYieldActive = (eventId: string) => {
-    setEvents((prev) =>
-      prev.map((e) => (e.id === eventId ? { ...e, isYieldActive: !e.isYieldActive } : e))
-    );
-    if (selectedEvent && selectedEvent.id === eventId) {
-      setSelectedEvent((prev) => (prev ? { ...prev, isYieldActive: !prev.isYieldActive } : null));
-    }
-    showToast('Politique Yield & Stop-Sell mise à jour pour cet événement');
-  };
 
 
   const handleOpenAddOnDate = (dateStr: string) => {
@@ -1086,7 +1077,6 @@ export default function App() {
         selectedHotelId={filterState.selectedHotelId}
         onToggleFavorite={handleToggleFavorite}
         onToggleWatchlist={handleToggleWatchlist}
-        onToggleYieldActive={handleToggleYieldActive}
       />
 
       {/* Modal: Add Event */}

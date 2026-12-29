@@ -137,12 +137,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </button>
           )}
-          <div className={`w-9 h-9 rounded-xl bg-violet-600 flex items-center justify-center text-white ${sidebarMode === 'hidden' ? '' : 'lg:hidden'}`}>
+          <div className={`hidden sm:flex w-9 h-9 rounded-xl bg-violet-600 items-center justify-center text-white ${sidebarMode === 'hidden' ? '' : 'lg:hidden'}`}>
             <div className="w-4 h-4 rounded-full border-2 border-white flex items-center justify-center">
               <div className="w-1.5 h-1.5 rounded-full bg-white/95" />
             </div>
           </div>
-          <div className={`hidden sm:block ${sidebarMode === 'hidden' ? '' : 'lg:hidden'}`}>
+          <div className={`hidden ${sidebarMode === 'hidden' ? 'lg:block' : ''}`}>
             <div className="flex items-center gap-2">
               <span className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100">Flowtym</span>
               <span className="text-xs font-semibold px-2 py-0.5 rounded bg-violet-100/70 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 border border-transparent dark:border-violet-800/60">

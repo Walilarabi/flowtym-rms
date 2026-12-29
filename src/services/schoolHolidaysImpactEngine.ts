@@ -153,11 +153,11 @@ export function calculateSchoolHolidayImpactScore(
   } else if (isBritishOrBelgian && (roomBreakdown.tripleRooms > 0 || roomBreakdown.familyRooms > 0)) {
     // Situation 3 : Vacances britanniques ou belges + hôtel disposant de chambres adaptées
     recommendation =
-      `Période propice aux courts séjours familiaux en provenance du ${holiday.countryName} (${feeder?.sharePercent || 15}% de vos nuitées habituelles). Vos ${roomBreakdown.familyCapacityRooms} chambres triples, quadruples et communicantes correspondent idéalement aux attentes de cette clientèle.`;
+      `Période propice aux courts séjours familiaux en provenance du ${holiday.countryName}${feeder?.sharePercent ? ` (${feeder.sharePercent} % de vos nuitées habituelles)` : ''}. Vos ${roomBreakdown.familyCapacityRooms} chambres triples, quadruples et communicantes correspondent idéalement aux attentes de cette clientèle.`;
     commercialStrategy =
       `Renforcer la visibilité des offres familiales sur les OTA du marché ${holiday.countryName} (Booking.com UK/BE, Expedia, Eurostar Packages).`;
     yieldAction =
-      `Surveiller le pickup hebdomadaire. Dès que 60% des chambres familiales sont réservées, remonter le palier tarifaire de +15% à +25% sur les catégories triples et familiales.`;
+      `Surveiller le pickup hebdomadaire. Si les chambres triples et familiales se remplissent plus vite que d'habitude, étudier leur tarif dans Décisions RM.`;
   } else {
     // Recommandation générale pondérée
     recommendation =

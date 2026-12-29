@@ -276,7 +276,7 @@ export const RMDecisionCenter: React.FC<RMDecisionCenterProps> = ({ hotel, event
       {error && !decisionTarget && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">{error}</div>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiTile label="À décider" value={loading ? '…' : String(validPending.length)} hint={`${validPending.filter((r) => proposalDirection(r.delta_amount) === 'up').length} hausses · ${validPending.filter((r) => proposalDirection(r.delta_amount) === 'down').length} baisses · ${validPending.filter((r) => proposalDirection(r.delta_amount) === 'hold').length} maintiens`} onClick={() => { setFilter('pending'); setDirection('all'); }} />
+        <KpiTile label="Tarifs à changer" value={loading ? '…' : String(validPending.filter((r) => proposalDirection(r.delta_amount) !== 'hold').length)} hint={`${validPending.filter((r) => proposalDirection(r.delta_amount) === 'up').length} hausses · ${validPending.filter((r) => proposalDirection(r.delta_amount) === 'down').length} baisses · ${validPending.filter((r) => proposalDirection(r.delta_amount) === 'hold').length} maintiens`} onClick={() => { setFilter('pending'); setDirection('all'); }} />
         <KpiTile label="Bloquées par les données" value={loading ? '…' : String(blocked.length)} hint="Le moteur maintient le tarif : sources insuffisantes ou contradictoires" onClick={() => setFilter('blocked')} />
         <KpiTile label="Nuits concernées" value={loading ? '…' : String(new Set(pending.map((r) => r.stay_date)).size)} hint="avec au moins une proposition en attente" />
         <KpiTile label="Décisions prises" value={loading ? '…' : String(decided.length)} hint="sur la période affichée (J-7 à J+90)" onClick={() => setFilter('decided')} />
@@ -322,7 +322,7 @@ export const RMDecisionCenter: React.FC<RMDecisionCenterProps> = ({ hotel, event
                   <th className="px-3 py-2.5 text-right font-medium">Remplissage</th>
                   <th className="whitespace-nowrap px-3 py-2.5 text-right font-medium" title="Pickup net sur 24 heures, 3 jours et 7 jours">Pickup 1 j · 3 j · 7 j</th>
                   <th className="px-3 py-2.5 font-medium">Fiabilité</th>
-                  <th className="sticky right-0 bg-slate-50 px-3 py-2.5 text-right font-medium shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.15)] dark:bg-slate-800">Décision</th>
+                  <th className="md:sticky md:right-0 bg-slate-50 px-3 py-2.5 text-right font-medium shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.15)] dark:bg-slate-800">Décision</th>
                 </tr>
               </thead>
               {groups.slice(0, visibleDates).map(([date, rows]) => {
@@ -386,7 +386,7 @@ export const RMDecisionCenter: React.FC<RMDecisionCenterProps> = ({ hotel, event
                               <Badge tone={qualityTone(row.data_quality_status)} title={qualityHelp(row.data_quality_status)}>{qualityLabel(row.data_quality_status)}</Badge>
                               <span className="mt-0.5 block text-[11px] text-slate-500" title="Part du poids des signaux effectivement disponibles">{row.confidence_score ?? 0} % des signaux</span>
                             </td>
-                            <td className="sticky right-0 bg-white px-3 py-2.5 shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.15)] dark:bg-slate-900">
+                            <td className="md:sticky md:right-0 bg-white px-3 py-2.5 shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.15)] dark:bg-slate-900">
                               {isPending && canDecide ? (
                                 <div className="flex justify-end gap-1">
                                   <IconAction label="Valider" tone="positive" disabled={!valid} onClick={() => beginDecision(row, 'accept')}><CheckCircle2 size={15} /></IconAction>

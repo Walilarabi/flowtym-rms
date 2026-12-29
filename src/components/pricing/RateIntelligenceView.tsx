@@ -1005,8 +1005,8 @@ export const RateIntelligenceView: React.FC<RateIntelligenceViewProps> = ({
     <div className="space-y-6 w-full px-2 sm:px-4 lg:px-6 pb-16">
       {/* 1. Header Exécutif Revenue Management */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-2xs space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="p-2 rounded-xl bg-violet-100 text-violet-700">
                 <TrendingUp className="w-5 h-5" />
@@ -1021,7 +1021,7 @@ export const RateIntelligenceView: React.FC<RateIntelligenceViewProps> = ({
           </div>
 
           {/* Sub-Navigation & Actions */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2.5">
             <div className="flex max-w-full items-center overflow-x-auto bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
               <button
                 onClick={() => setActiveSubTab('grid')}
@@ -1210,10 +1210,11 @@ export const RateIntelligenceView: React.FC<RateIntelligenceViewProps> = ({
               const downs = validRows.filter((r) => Number(r.delta_amount) < 0).length;
               return (
                 <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <dl className="grid grid-cols-2 gap-x-8 gap-y-2 text-xs sm:grid-cols-4">
-                    <div><dt className="text-slate-500">À décider</dt><dd className="text-lg font-semibold tabular-nums text-slate-900">{validRows.length}</dd></div>
+                  <dl className="grid grid-cols-2 gap-x-8 gap-y-2 text-xs sm:grid-cols-5">
+                    <div><dt className="text-slate-500">Tarifs à changer</dt><dd className="text-lg font-semibold tabular-nums text-slate-900">{ups + downs}</dd></div>
                     <div><dt className="text-slate-500">Hausses proposées</dt><dd className="text-lg font-semibold tabular-nums text-emerald-700">{ups}</dd></div>
                     <div><dt className="text-slate-500">Baisses proposées</dt><dd className="text-lg font-semibold tabular-nums text-rose-700">{downs}</dd></div>
+                    <div><dt className="text-slate-500">Maintiens</dt><dd className="text-lg font-semibold tabular-nums text-slate-900">{validRows.length - ups - downs}</dd></div>
                     <div><dt className="text-slate-500">Bloquées par les données</dt><dd className="text-lg font-semibold tabular-nums text-amber-700">{pendingRows.length - validRows.length}</dd></div>
                   </dl>
                   {onGoToDecisions && (

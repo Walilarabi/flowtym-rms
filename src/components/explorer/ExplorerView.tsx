@@ -741,7 +741,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                   <div className="text-slate-500 dark:text-slate-400 truncate mr-2">
                     {hotelImp ? (
                       <span className="font-medium text-violet-700">
-                        {hotelImp.distanceKm} km · ADR +{hotelImp.estimatedADRBoostPercent}%
+                        {hotelImp.distanceKm} km{hotelImp.estimatedADRBoostPercent > 0 ? ` · ADR +${hotelImp.estimatedADRBoostPercent} % estimé` : ''}
                       </span>
                     ) : (
                       <span className="text-slate-400">Périmètre {hotelTerritory.territoryName}</span>

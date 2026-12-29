@@ -177,7 +177,7 @@ export function exportMarketDemandReportPDF({
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(6.5);
   doc.setTextColor(6, 78, 59);
-  doc.text('Actions de stimulation · Annulation souple', kpi3X + 3, currentY + 14);
+  doc.text('Indice sous 55', kpi3X + 3, currentY + 14);
 
   // KPI 4: TO Moyen & Pic
   const kpi4X = kpi3X + kpiWidth + 3;

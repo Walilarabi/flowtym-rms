@@ -191,7 +191,7 @@ export const FlowboardView: React.FC<FlowboardViewProps> = ({
         description={<span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1"><MapPin size={14} />{hotel.city || 'Ville non renseignée'} · {hotel.roomCount ? `${hotel.roomCount} chambres` : 'capacité non renseignée'}{asOf && <><span aria-hidden>·</span><span>Données au {new Date(asOf).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></>}</span>}
         actions={<>
           <button type="button" onClick={() => void load()} disabled={refreshing} className={buttonClass.secondary}><RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />Actualiser</button>
-          {onGoToOpportunities && <button type="button" onClick={onGoToOpportunities} className={buttonClass.primary}><ClipboardCheck size={15} />Décisions RM{decisions.actionable > 0 && <span className="rounded-full bg-white/20 px-1.5 text-xs tabular-nums">{decisions.actionable}</span>}</button>}
+          {onGoToOpportunities && <button type="button" onClick={onGoToOpportunities} className={buttonClass.primary}><ClipboardCheck size={15} />Décisions RM{decisions.ups + decisions.downs > 0 && <span className="rounded-full bg-white/20 px-1.5 text-xs tabular-nums">{decisions.ups + decisions.downs}</span>}</button>}
         </>}
       />
 
@@ -215,7 +215,7 @@ export const FlowboardView: React.FC<FlowboardViewProps> = ({
             unavailableReason={month.status === 'error' ? month.message : 'Aucun objectif mensuel importé, ou mois incomplet (réalisé ou carnet manquant).'}
             delta={budget && budget.variance.occupancyPoints != null && budget.variance.roomRevenuePct != null ? { text: `TO ${fmtSigned(budget.variance.occupancyPoints, ' pt')}`, tone: budget.variance.occupancyPoints >= 0 ? 'positive' : 'negative' } : null}
             hint={budget ? `CA réalisé + carnet vs objectif ${fmtMoney(budget.target.roomRevenueNet, currency)}. Le carnet n’est pas une projection de fin de mois.` : undefined} />
-          <KpiTile label="Décisions à prendre" value={recommendations.status === 'ok' ? String(decisions.actionable) : null}
+          <KpiTile label="Décisions à prendre" value={recommendations.status === 'ok' ? String(decisions.ups + decisions.downs) : null}
             unavailableReason={recommendations.status === 'error' ? recommendations.message : undefined}
             hint={recommendations.status === 'ok' ? `${decisions.ups} hausses · ${decisions.downs} baisses${decisions.blocked ? ` · ${decisions.blocked} bloquées` : ''}` : undefined}
             onClick={onGoToOpportunities} />
