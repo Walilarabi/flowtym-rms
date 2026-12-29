@@ -285,3 +285,15 @@ Stratégie de démarrage (ce qui est implémenté, pas une promesse) :
 4. Dès qu'une liste de réservations avec séjours passés existe, la courbe se mesure (§13) : c'est le premier pas pour sortir de `cold_start`.
 
 Ce que l'interface doit encore faire : afficher `knowledge.unknowns` dans le lecteur de recommandation du Decision Center (non fait dans ce lot).
+
+## Observation sur un export Lighthouse réel (29/12/2026)
+
+Essai local du moteur `pricing_v3_5`, en observation, sur 83 nuits : tarif le plus bas affiché et concurrence de l'export Lighthouse (Booking.com, 1 nuit, 2 personnes), occupation du planning du PMS sans les réservations douteuses, courbe de montée en charge tirée de l'année précédente. Poids, seuils, plancher et plafond étaient des **hypothèses**, pas les réglages de l'hôtel. Aucun chiffre commercial n'est repris ici. Statut : modèle implémenté, non calibré, non validé statistiquement.
+
+Trois faiblesses constatées :
+
+1. **L'indice de demande Lighthouse est lu comme une échelle centrée sur 50.** Sur les 61 nuits où il est fourni, sa médiane est de 27 et 4 nuits seulement atteignent 45 (seuil `normal` de l'essai). Il tire donc le score vers le bas presque chaque nuit d'hiver.
+2. **Le garde-fou `allow_cut_below_compset_median = false` devient inopérant** pour la même raison : le marché est déclaré « faible » presque toutes les nuits, donc les baisses passent alors que l'hôtel est déjà sous la médiane concurrente.
+3. **L'indice s'arrête à 60 jours.** Au-delà, un signal qui tirait vers le bas disparaît et le score remonte sans raison commerciale : la première nuit sans indice a produit une hausse qui n'est qu'un effet de bord.
+
+Piste, non implémentée : un point neutre de l'indice propre à l'hôtel et à la saison, estimé sur plusieurs relevés. Le prendre sur le même export reviendrait à régler le moteur sur la donnée qu'il juge.
