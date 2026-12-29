@@ -1,0 +1,4 @@
+{
+  "nodeModulesDir": "none",
+  "imports": { "npm:@supabase/server@1": "./supabase-server-shim.ts" }
+}

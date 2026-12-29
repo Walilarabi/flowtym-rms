@@ -7,6 +7,7 @@ on:
       - feat/google-ai-studio-recovery
       - feat/rms-integral-cto-rebuild
       - feat/flowtym-rms-next-generation
+      - claude/flowtym-rms-complete
   pull_request:
     branches:
       - main

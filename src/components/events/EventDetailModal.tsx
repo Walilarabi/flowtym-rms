@@ -30,7 +30,6 @@ interface EventDetailModalProps {
   selectedHotelId: string;
   onToggleFavorite: (id: string) => void;
   onToggleWatchlist: (id: string) => void;
-  onToggleYieldActive: (id: string) => void;
 }
 
 export const EventDetailModal: React.FC<EventDetailModalProps> = ({
@@ -40,7 +39,6 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
   selectedHotelId,
   onToggleFavorite,
   onToggleWatchlist,
-  onToggleYieldActive,
 }) => {
   if (!event) return null;
 
@@ -219,16 +217,6 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                 </h3>
               </div>
 
-              <button
-                onClick={() => onToggleYieldActive(event.id)}
-                className={`px-3 py-1 text-xs font-bold rounded-lg border transition-all ${
-                  event.isYieldActive
-                    ? 'bg-rose-600 text-white border-rose-600 shadow-2xs'
-                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                }`}
-              >
-                {event.isYieldActive ? 'Yield Actif (Stop-sell activé)' : 'Activer Yield Automatique'}
-              </button>
             </div>
 
             {hotelImpact ? (
@@ -251,7 +239,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                   <div className="bg-white p-3 rounded-xl border border-violet-100">
                     <div className="text-[10px] text-slate-400 font-bold uppercase">Potentiel ADR</div>
                     <div className="text-sm font-bold text-emerald-600 mt-0.5 tabular-nums">
-                      +{hotelImpact.estimatedADRBoostPercent}%
+                      {hotelImpact.estimatedADRBoostPercent > 0 ? `+${hotelImpact.estimatedADRBoostPercent} % estimé` : 'Non évalué'}
                     </div>
                   </div>
                 </div>

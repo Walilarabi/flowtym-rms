@@ -366,8 +366,8 @@ export const CalendarControls: React.FC<CalendarControlsProps> = ({
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-violet-500"
               >
                 <option value="all">Tous</option>
-                <option value="hyper">Hyper (Stop-sell)</option>
-                <option value="critique">Critique (Yield actif)</option>
+                <option value="hyper">Hyper</option>
+                <option value="critique">Critique</option>
                 <option value="modere">Modéré</option>
                 <option value="faible">Faible</option>
               </select>

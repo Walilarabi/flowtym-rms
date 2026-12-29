@@ -185,3 +185,164 @@ html.dark select option {
   animation: calendarFadeIn 0.28s ease-out both;
 }
 
+
+/*
+ * Écrans d'origine écrits sans variante sombre. Ces règles ne touchent que les éléments qui n'ont
+ * pas leur propre classe dark: ; un écran qui définit ses couleurs sombres garde la main.
+ */
+.dark .bg-white:not([class*="dark:bg-"]) { background-color: var(--bg-surface); }
+.dark .bg-white\/95:not([class*="dark:bg-"]) { background-color: var(--bg-surface); }
+.dark .bg-white\/80:not([class*="dark:bg-"]) { background-color: var(--bg-surface); }
+.dark .bg-slate-50:not([class*="dark:bg-"]) { background-color: var(--bg-surface-elevated); }
+.dark .bg-slate-50\/50:not([class*="dark:bg-"]) { background-color: var(--bg-surface-elevated); }
+.dark .bg-slate-50\/60:not([class*="dark:bg-"]) { background-color: var(--bg-surface-elevated); }
+.dark .bg-slate-50\/70:not([class*="dark:bg-"]) { background-color: var(--bg-surface-elevated); }
+.dark .bg-slate-50\/80:not([class*="dark:bg-"]) { background-color: var(--bg-surface-elevated); }
+.dark .bg-slate-100:not([class*="dark:bg-"]) { background-color: var(--bg-surface-elevated); }
+.dark .bg-slate-100\/60:not([class*="dark:bg-"]) { background-color: var(--bg-surface-elevated); }
+.dark .bg-slate-100\/70:not([class*="dark:bg-"]) { background-color: var(--bg-surface-elevated); }
+.dark .bg-slate-100\/80:not([class*="dark:bg-"]) { background-color: var(--bg-surface-elevated); }
+.dark .bg-slate-200:not([class*="dark:bg-"]) { background-color: var(--bg-surface-elevated); }
+.dark .bg-slate-200\/60:not([class*="dark:bg-"]) { background-color: var(--bg-surface-elevated); }
+.dark .hover\:bg-slate-50:not([class*="dark:hover:bg-"]):hover { background-color: var(--bg-surface-hover); }
+.dark .hover\:bg-slate-100:not([class*="dark:hover:bg-"]):hover { background-color: var(--bg-surface-hover); }
+.dark .hover\:bg-slate-200:not([class*="dark:hover:bg-"]):hover { background-color: var(--bg-surface-hover); }
+.dark .text-slate-950:not([class*="dark:text-"]) { color: var(--text-primary); }
+.dark .text-slate-900:not([class*="dark:text-"]) { color: var(--text-primary); }
+.dark .text-slate-800:not([class*="dark:text-"]) { color: var(--text-primary); }
+.dark .text-slate-700:not([class*="dark:text-"]) { color: var(--text-secondary); }
+.dark .text-slate-600:not([class*="dark:text-"]) { color: var(--text-secondary); }
+.dark .text-slate-500:not([class*="dark:text-"]) { color: var(--text-muted); }
+.dark .text-slate-400:not([class*="dark:text-"]) { color: var(--text-muted); }
+.dark .border-slate-100:not([class*="dark:border-"]) { border-color: var(--border-default); }
+.dark .border-slate-200:not([class*="dark:border-"]) { border-color: var(--border-default); }
+.dark .border-slate-200\/80:not([class*="dark:border-"]) { border-color: var(--border-default); }
+.dark .border-slate-200\/90:not([class*="dark:border-"]) { border-color: var(--border-default); }
+.dark .border-slate-300:not([class*="dark:border-"]) { border-color: var(--border-default); }
+.dark .bg-rose-50:not([class*="dark:bg-"]),
+.dark .bg-rose-100:not([class*="dark:bg-"]),
+.dark .bg-rose-50\/30:not([class*="dark:bg-"]),
+.dark .bg-rose-50\/40:not([class*="dark:bg-"]),
+.dark .bg-rose-50\/50:not([class*="dark:bg-"]),
+.dark .bg-rose-50\/60:not([class*="dark:bg-"]),
+.dark .bg-rose-50\/70:not([class*="dark:bg-"]),
+.dark .bg-rose-50\/80:not([class*="dark:bg-"]),
+.dark .bg-rose-100\/50:not([class*="dark:bg-"]),
+.dark .bg-rose-100\/60:not([class*="dark:bg-"]),
+.dark .bg-rose-100\/70:not([class*="dark:bg-"]),
+.dark .bg-rose-100\/80:not([class*="dark:bg-"]) { background-color: color-mix(in oklab, var(--color-rose-500) 16%, var(--bg-surface)); }
+.dark .text-rose-600:not([class*="dark:text-"]), .dark .text-rose-700:not([class*="dark:text-"]), .dark .text-rose-800:not([class*="dark:text-"]), .dark .text-rose-900:not([class*="dark:text-"]), .dark .text-rose-950:not([class*="dark:text-"]), .dark .text-rose-900\/80:not([class*="dark:text-"]) { color: var(--color-rose-300); }
+.dark .border-rose-100:not([class*="dark:border-"]), .dark .border-rose-200:not([class*="dark:border-"]), .dark .border-rose-300:not([class*="dark:border-"]) { border-color: color-mix(in oklab, var(--color-rose-500) 40%, var(--bg-surface)); }
+.dark .bg-red-50:not([class*="dark:bg-"]),
+.dark .bg-red-100:not([class*="dark:bg-"]),
+.dark .bg-red-50\/30:not([class*="dark:bg-"]),
+.dark .bg-red-50\/40:not([class*="dark:bg-"]),
+.dark .bg-red-50\/50:not([class*="dark:bg-"]),
+.dark .bg-red-50\/60:not([class*="dark:bg-"]),
+.dark .bg-red-50\/70:not([class*="dark:bg-"]),
+.dark .bg-red-50\/80:not([class*="dark:bg-"]),
+.dark .bg-red-100\/50:not([class*="dark:bg-"]),
+.dark .bg-red-100\/60:not([class*="dark:bg-"]),
+.dark .bg-red-100\/70:not([class*="dark:bg-"]),
+.dark .bg-red-100\/80:not([class*="dark:bg-"]) { background-color: color-mix(in oklab, var(--color-red-500) 16%, var(--bg-surface)); }
+.dark .text-red-600:not([class*="dark:text-"]), .dark .text-red-700:not([class*="dark:text-"]), .dark .text-red-800:not([class*="dark:text-"]), .dark .text-red-900:not([class*="dark:text-"]), .dark .text-red-950:not([class*="dark:text-"]), .dark .text-red-900\/80:not([class*="dark:text-"]) { color: var(--color-red-300); }
+.dark .border-red-100:not([class*="dark:border-"]), .dark .border-red-200:not([class*="dark:border-"]), .dark .border-red-300:not([class*="dark:border-"]) { border-color: color-mix(in oklab, var(--color-red-500) 40%, var(--bg-surface)); }
+.dark .bg-amber-50:not([class*="dark:bg-"]),
+.dark .bg-amber-100:not([class*="dark:bg-"]),
+.dark .bg-amber-50\/30:not([class*="dark:bg-"]),
+.dark .bg-amber-50\/40:not([class*="dark:bg-"]),
+.dark .bg-amber-50\/50:not([class*="dark:bg-"]),
+.dark .bg-amber-50\/60:not([class*="dark:bg-"]),
+.dark .bg-amber-50\/70:not([class*="dark:bg-"]),
+.dark .bg-amber-50\/80:not([class*="dark:bg-"]),
+.dark .bg-amber-100\/50:not([class*="dark:bg-"]),
+.dark .bg-amber-100\/60:not([class*="dark:bg-"]),
+.dark .bg-amber-100\/70:not([class*="dark:bg-"]),
+.dark .bg-amber-100\/80:not([class*="dark:bg-"]) { background-color: color-mix(in oklab, var(--color-amber-500) 16%, var(--bg-surface)); }
+.dark .text-amber-600:not([class*="dark:text-"]), .dark .text-amber-700:not([class*="dark:text-"]), .dark .text-amber-800:not([class*="dark:text-"]), .dark .text-amber-900:not([class*="dark:text-"]), .dark .text-amber-950:not([class*="dark:text-"]), .dark .text-amber-900\/80:not([class*="dark:text-"]) { color: var(--color-amber-300); }
+.dark .border-amber-100:not([class*="dark:border-"]), .dark .border-amber-200:not([class*="dark:border-"]), .dark .border-amber-300:not([class*="dark:border-"]) { border-color: color-mix(in oklab, var(--color-amber-500) 40%, var(--bg-surface)); }
+.dark .bg-orange-50:not([class*="dark:bg-"]),
+.dark .bg-orange-100:not([class*="dark:bg-"]),
+.dark .bg-orange-50\/30:not([class*="dark:bg-"]),
+.dark .bg-orange-50\/40:not([class*="dark:bg-"]),
+.dark .bg-orange-50\/50:not([class*="dark:bg-"]),
+.dark .bg-orange-50\/60:not([class*="dark:bg-"]),
+.dark .bg-orange-50\/70:not([class*="dark:bg-"]),
+.dark .bg-orange-50\/80:not([class*="dark:bg-"]),
+.dark .bg-orange-100\/50:not([class*="dark:bg-"]),
+.dark .bg-orange-100\/60:not([class*="dark:bg-"]),
+.dark .bg-orange-100\/70:not([class*="dark:bg-"]),
+.dark .bg-orange-100\/80:not([class*="dark:bg-"]) { background-color: color-mix(in oklab, var(--color-orange-500) 16%, var(--bg-surface)); }
+.dark .text-orange-600:not([class*="dark:text-"]), .dark .text-orange-700:not([class*="dark:text-"]), .dark .text-orange-800:not([class*="dark:text-"]), .dark .text-orange-900:not([class*="dark:text-"]), .dark .text-orange-950:not([class*="dark:text-"]), .dark .text-orange-900\/80:not([class*="dark:text-"]) { color: var(--color-orange-300); }
+.dark .border-orange-100:not([class*="dark:border-"]), .dark .border-orange-200:not([class*="dark:border-"]), .dark .border-orange-300:not([class*="dark:border-"]) { border-color: color-mix(in oklab, var(--color-orange-500) 40%, var(--bg-surface)); }
+.dark .bg-emerald-50:not([class*="dark:bg-"]),
+.dark .bg-emerald-100:not([class*="dark:bg-"]),
+.dark .bg-emerald-50\/30:not([class*="dark:bg-"]),
+.dark .bg-emerald-50\/40:not([class*="dark:bg-"]),
+.dark .bg-emerald-50\/50:not([class*="dark:bg-"]),
+.dark .bg-emerald-50\/60:not([class*="dark:bg-"]),
+.dark .bg-emerald-50\/70:not([class*="dark:bg-"]),
+.dark .bg-emerald-50\/80:not([class*="dark:bg-"]),
+.dark .bg-emerald-100\/50:not([class*="dark:bg-"]),
+.dark .bg-emerald-100\/60:not([class*="dark:bg-"]),
+.dark .bg-emerald-100\/70:not([class*="dark:bg-"]),
+.dark .bg-emerald-100\/80:not([class*="dark:bg-"]) { background-color: color-mix(in oklab, var(--color-emerald-500) 16%, var(--bg-surface)); }
+.dark .text-emerald-600:not([class*="dark:text-"]), .dark .text-emerald-700:not([class*="dark:text-"]), .dark .text-emerald-800:not([class*="dark:text-"]), .dark .text-emerald-900:not([class*="dark:text-"]), .dark .text-emerald-950:not([class*="dark:text-"]), .dark .text-emerald-900\/80:not([class*="dark:text-"]) { color: var(--color-emerald-300); }
+.dark .border-emerald-100:not([class*="dark:border-"]), .dark .border-emerald-200:not([class*="dark:border-"]), .dark .border-emerald-300:not([class*="dark:border-"]) { border-color: color-mix(in oklab, var(--color-emerald-500) 40%, var(--bg-surface)); }
+.dark .bg-violet-50:not([class*="dark:bg-"]),
+.dark .bg-violet-100:not([class*="dark:bg-"]),
+.dark .bg-violet-50\/30:not([class*="dark:bg-"]),
+.dark .bg-violet-50\/40:not([class*="dark:bg-"]),
+.dark .bg-violet-50\/50:not([class*="dark:bg-"]),
+.dark .bg-violet-50\/60:not([class*="dark:bg-"]),
+.dark .bg-violet-50\/70:not([class*="dark:bg-"]),
+.dark .bg-violet-50\/80:not([class*="dark:bg-"]),
+.dark .bg-violet-100\/50:not([class*="dark:bg-"]),
+.dark .bg-violet-100\/60:not([class*="dark:bg-"]),
+.dark .bg-violet-100\/70:not([class*="dark:bg-"]),
+.dark .bg-violet-100\/80:not([class*="dark:bg-"]) { background-color: color-mix(in oklab, var(--color-violet-500) 16%, var(--bg-surface)); }
+.dark .text-violet-600:not([class*="dark:text-"]), .dark .text-violet-700:not([class*="dark:text-"]), .dark .text-violet-800:not([class*="dark:text-"]), .dark .text-violet-900:not([class*="dark:text-"]), .dark .text-violet-950:not([class*="dark:text-"]), .dark .text-violet-900\/80:not([class*="dark:text-"]) { color: var(--color-violet-300); }
+.dark .border-violet-100:not([class*="dark:border-"]), .dark .border-violet-200:not([class*="dark:border-"]), .dark .border-violet-300:not([class*="dark:border-"]) { border-color: color-mix(in oklab, var(--color-violet-500) 40%, var(--bg-surface)); }
+.dark .bg-blue-50:not([class*="dark:bg-"]),
+.dark .bg-blue-100:not([class*="dark:bg-"]),
+.dark .bg-blue-50\/30:not([class*="dark:bg-"]),
+.dark .bg-blue-50\/40:not([class*="dark:bg-"]),
+.dark .bg-blue-50\/50:not([class*="dark:bg-"]),
+.dark .bg-blue-50\/60:not([class*="dark:bg-"]),
+.dark .bg-blue-50\/70:not([class*="dark:bg-"]),
+.dark .bg-blue-50\/80:not([class*="dark:bg-"]),
+.dark .bg-blue-100\/50:not([class*="dark:bg-"]),
+.dark .bg-blue-100\/60:not([class*="dark:bg-"]),
+.dark .bg-blue-100\/70:not([class*="dark:bg-"]),
+.dark .bg-blue-100\/80:not([class*="dark:bg-"]) { background-color: color-mix(in oklab, var(--color-blue-500) 16%, var(--bg-surface)); }
+.dark .text-blue-600:not([class*="dark:text-"]), .dark .text-blue-700:not([class*="dark:text-"]), .dark .text-blue-800:not([class*="dark:text-"]), .dark .text-blue-900:not([class*="dark:text-"]), .dark .text-blue-950:not([class*="dark:text-"]), .dark .text-blue-900\/80:not([class*="dark:text-"]) { color: var(--color-blue-300); }
+.dark .border-blue-100:not([class*="dark:border-"]), .dark .border-blue-200:not([class*="dark:border-"]), .dark .border-blue-300:not([class*="dark:border-"]) { border-color: color-mix(in oklab, var(--color-blue-500) 40%, var(--bg-surface)); }
+.dark .bg-indigo-50:not([class*="dark:bg-"]),
+.dark .bg-indigo-100:not([class*="dark:bg-"]),
+.dark .bg-indigo-50\/30:not([class*="dark:bg-"]),
+.dark .bg-indigo-50\/40:not([class*="dark:bg-"]),
+.dark .bg-indigo-50\/50:not([class*="dark:bg-"]),
+.dark .bg-indigo-50\/60:not([class*="dark:bg-"]),
+.dark .bg-indigo-50\/70:not([class*="dark:bg-"]),
+.dark .bg-indigo-50\/80:not([class*="dark:bg-"]),
+.dark .bg-indigo-100\/50:not([class*="dark:bg-"]),
+.dark .bg-indigo-100\/60:not([class*="dark:bg-"]),
+.dark .bg-indigo-100\/70:not([class*="dark:bg-"]),
+.dark .bg-indigo-100\/80:not([class*="dark:bg-"]) { background-color: color-mix(in oklab, var(--color-indigo-500) 16%, var(--bg-surface)); }
+.dark .text-indigo-600:not([class*="dark:text-"]), .dark .text-indigo-700:not([class*="dark:text-"]), .dark .text-indigo-800:not([class*="dark:text-"]), .dark .text-indigo-900:not([class*="dark:text-"]), .dark .text-indigo-950:not([class*="dark:text-"]), .dark .text-indigo-900\/80:not([class*="dark:text-"]) { color: var(--color-indigo-300); }
+.dark .border-indigo-100:not([class*="dark:border-"]), .dark .border-indigo-200:not([class*="dark:border-"]), .dark .border-indigo-300:not([class*="dark:border-"]) { border-color: color-mix(in oklab, var(--color-indigo-500) 40%, var(--bg-surface)); }
+.dark .bg-sky-50:not([class*="dark:bg-"]),
+.dark .bg-sky-100:not([class*="dark:bg-"]),
+.dark .bg-sky-50\/30:not([class*="dark:bg-"]),
+.dark .bg-sky-50\/40:not([class*="dark:bg-"]),
+.dark .bg-sky-50\/50:not([class*="dark:bg-"]),
+.dark .bg-sky-50\/60:not([class*="dark:bg-"]),
+.dark .bg-sky-50\/70:not([class*="dark:bg-"]),
+.dark .bg-sky-50\/80:not([class*="dark:bg-"]),
+.dark .bg-sky-100\/50:not([class*="dark:bg-"]),
+.dark .bg-sky-100\/60:not([class*="dark:bg-"]),
+.dark .bg-sky-100\/70:not([class*="dark:bg-"]),
+.dark .bg-sky-100\/80:not([class*="dark:bg-"]) { background-color: color-mix(in oklab, var(--color-sky-500) 16%, var(--bg-surface)); }
+.dark .text-sky-600:not([class*="dark:text-"]), .dark .text-sky-700:not([class*="dark:text-"]), .dark .text-sky-800:not([class*="dark:text-"]), .dark .text-sky-900:not([class*="dark:text-"]), .dark .text-sky-950:not([class*="dark:text-"]), .dark .text-sky-900\/80:not([class*="dark:text-"]) { color: var(--color-sky-300); }
+.dark .border-sky-100:not([class*="dark:border-"]), .dark .border-sky-200:not([class*="dark:border-"]), .dark .border-sky-300:not([class*="dark:border-"]) { border-color: color-mix(in oklab, var(--color-sky-500) 40%, var(--bg-surface)); }
+.dark .bg-slate-100\/90:not([class*="dark:bg-"]) { background-color: var(--bg-surface-elevated); }

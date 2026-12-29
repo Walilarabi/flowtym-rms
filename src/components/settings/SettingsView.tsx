@@ -9,7 +9,7 @@ import { PricingConfigForm } from './PricingConfigForm';
 type DbHotel = {
   id: string; organization_id: string; name: string; city: string; country: string; address: string | null; lat: number | null; lng: number | null; stars: number | null;
   room_count: number | null; currency: string; timezone: string; main_radius_km: number; extended_radius_km: number; rate_floor: number | null;
-  rate_ceiling: number | null; max_rate_change_pct: number | null; is_active: boolean;
+  rate_ceiling: number | null; max_rate_change_pct: number | null; is_active: boolean; updated_at: string;
 };
 type Competitor = {
   id: string; competitor_name: string; address: string | null; stars: number | null;
@@ -92,7 +92,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ selectedHotelId, onS
     setLoading(true); setError(null);
     try {
       const { data: hotelRows, error: hotelError } = await supabase.from('hotels')
-        .select('id,organization_id,name,city,country,address,lat,lng,stars,room_count,currency,timezone,main_radius_km,extended_radius_km,rate_floor,rate_ceiling,max_rate_change_pct,is_active')
+        .select('id,organization_id,name,city,country,address,lat,lng,stars,room_count,currency,timezone,main_radius_km,extended_radius_km,rate_floor,rate_ceiling,max_rate_change_pct,is_active,updated_at')
         .eq('is_active', true).order('name');
       if (hotelError) throw hotelError;
       const rows = (hotelRows ?? []) as DbHotel[];
@@ -208,16 +208,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ selectedHotelId, onS
     if (roomCount !== null && (!Number.isInteger(roomCount) || roomCount < 1 || roomCount > 10000)) {
       setError("Le nombre de chambres doit être un entier compris entre 1 et 10 000."); return;
     }
-    const beforeState = { name: activeHotel.name, city: activeHotel.city, country: activeHotel.country, address: activeHotel.address, stars: activeHotel.stars, room_count: activeHotel.room_count };
     const afterState = {
       name: hotelProfileForm.name.trim(), city: hotelProfileForm.city.trim(), country: hotelProfileForm.country.trim(),
-      address: hotelProfileForm.address.trim() || null, stars, room_count: roomCount, updated_at: new Date().toISOString(),
+      address: hotelProfileForm.address.trim() || null, stars, room_count: roomCount,
     };
     setSaving(true); setError(null);
     try {
-      const { error: updateError } = await supabase.from('hotels').update(afterState).eq('id', hotelId).eq('organization_id', activeHotel.organization_id);
-      if (updateError) throw updateError;
-      await logSettingsChange('hotel_profile_updated', 'hotel', beforeState, afterState);
+      // Écriture contrôlée et journalisée côté base ; une mise à jour directe serait refusée par la RLS.
+      const { error: updateError } = await supabase.rpc('update_hotel_profile', { p_hotel_id: hotelId, p_fields: afterState, p_expected_updated_at: activeHotel.updated_at, p_reason: 'Écran Paramètres' });
+      if (updateError) throw new Error(updateError.message.includes('VERSION_CONFLICT') ? 'La fiche a été modifiée entre-temps : rechargez la page.' : updateError.message);
       onShowToast?.('Fiche établissement enregistrée dans Supabase.');
       await load(hotelId);
     } catch (e: any) { setError(e?.message || "Impossible d'enregistrer la fiche établissement."); }
@@ -391,9 +390,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ selectedHotelId, onS
     }
     setSavingRadius(true); setError(null);
     try {
-      const { error: updateError } = await supabase.from('hotels')
-        .update({ main_radius_km: main, extended_radius_km: extended })
-        .eq('id', hotelId);
+      const { error: updateError } = await supabase.rpc('set_hotel_event_radii', { p_hotel_id: hotelId, p_main: main, p_extended: extended });
       if (updateError) throw updateError;
       onShowToast?.('Périmètres géographiques enregistrés.');
       await load();
@@ -594,7 +591,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ selectedHotelId, onS
             const profile = Array.isArray(membership.users) ? membership.users[0] : membership.users;
             return <div key={membership.id} className="flex flex-wrap items-center gap-3 py-3"><div className="min-w-0 flex-1"><p className="font-semibold text-slate-900 dark:text-white">{profile?.full_name || profile?.email || membership.user_id}</p><p className="text-xs text-slate-500">{profile?.email || 'Email non disponible'}</p></div><span className="rounded-lg bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-800 dark:bg-violet-950/40 dark:text-violet-200">Établissement : {membership.membership_role}</span><span className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">Global : {profile?.role || 'Non renseigné'}</span></div>;
           })}</div>}
-        <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">Les invitations et changements de rôle ne sont pas exposés depuis le navigateur : ils nécessitent une route serveur d’administration avec contrôle RBAC et journalisation. Aucun bouton d’administration non sécurisé n’est proposé.</p>
+        <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">Liste en lecture seule. Les rôles, accès par hôtel et invitations se gèrent dans le menu Administration, onglet Membres.</p>
         {systemError && <p className="mt-2 text-xs text-rose-600 dark:text-rose-300">{systemError}</p>}
       </section>}
       {tab === 'alerts' && <section className={cardClass}>

@@ -209,12 +209,12 @@ export function exportEventsToPDF({
 
     const yieldRec =
       score >= 85
-        ? 'Fermeture tarifs réduits - Min 3 nuits'
+        ? 'À étudier en priorité'
         : score >= 60
-        ? 'Yield actif - +20% à +40% ADR'
+        ? 'À étudier'
         : score >= 30
-        ? 'Surveillance pickup - Alignement BAR'
-        : 'Ouvert sans restriction';
+        ? 'À surveiller'
+        : 'Rien à signaler';
 
     const dateText =
       ev.startDate === ev.endDate

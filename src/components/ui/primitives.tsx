@@ -19,12 +19,12 @@ export const Panel: React.FC<{
 }> = ({ title, subtitle, actions, className, bodyClassName, children }) => (
   <section className={cx('flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-slate-800 dark:bg-slate-900', className)}>
     {(title || actions) && (
-      <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
-        <div className="min-w-0">
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
+        <div className="min-w-0 max-w-full flex-1 basis-40">
           {title && <h2 className="text-sm font-semibold text-slate-900 dark:text-white">{title}</h2>}
           {subtitle && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>}
         </div>
-        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+        {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
       </header>
     )}
     <div className={cx('min-w-0 flex-1', bodyClassName ?? 'p-5')}>{children}</div>

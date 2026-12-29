@@ -50,6 +50,11 @@ const RatePlanningView = React.lazy(() => import('./components/planning/RatePlan
 const RateIntelligenceView = React.lazy(() => import('./components/pricing/RateIntelligenceView').then((module) => ({ default: module.RateIntelligenceView })));
 const UserGuideView = React.lazy(() => import('./components/help/UserGuideView').then((module) => ({ default: module.UserGuideView })));
 const ReportsAndAutomationsHub = React.lazy(() => import('./components/reports/ReportsAndAutomationsHub').then((module) => ({ default: module.ReportsAndAutomationsHub })));
+import { MODULE_VIEWS, isModuleTab } from './modules/registry';
+import type { NavPeriod } from './modules/types';
+
+/** Écrans qui lisent les événements : eux seuls affichent l'état de cette lecture. */
+const EVENT_TABS = new Set<NavTab>(['calendar', 'explorer', 'geo', 'market', 'forecast', 'flowboard']);
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
 const CommandPaletteModal = React.lazy(() => import('./components/modals/CommandPaletteModal').then((module) => ({ default: module.CommandPaletteModal })));
 const KeyboardShortcutsModal = React.lazy(() => import('./components/modals/KeyboardShortcutsModal').then((module) => ({ default: module.KeyboardShortcutsModal })));
@@ -80,7 +85,10 @@ export default function App() {
   };
 
   // Global Navigation State
-  const [activeTab, setActiveTab] = useState<NavTab>('flowboard');
+  const [activeTab, setTab] = useState<NavTab>('command');
+  const [navPeriod, setNavPeriod] = useState<NavPeriod | null>(null);
+  /** `period` : période à ouvrir ; oubliée dès qu'on change d'écran sans la préciser. */
+  const setActiveTab = (tab: NavTab, period?: NavPeriod) => { setTab(tab); setNavPeriod(period ?? null); };
   const [sidebarMode, setSidebarMode] = useState<SidebarMode>(getInitialSidebarMode);
 
   const handleSidebarModeChange = (newMode: SidebarMode) => {
@@ -148,6 +156,8 @@ export default function App() {
   // Proposals State (Score RM 30 à 59)
   const [proposals, setProposals] = useState<EventProposal[]>([]);
 
+  const [hotelsLoadFailed, setHotelsLoadFailed] = useState(false);
+  const [hotelsReload, setHotelsReload] = useState(0);
   useEffect(() => {
     let active = true;
     const loadAccessibleHotels = async () => {
@@ -187,6 +197,7 @@ export default function App() {
         }));
         if (!active) return;
         setHotels(rows);
+        setHotelsLoadFailed(false);
         if (rows.length === 0) {
           setHotelsError('Aucun hôtel actif accessible dans Supabase. Faites initialiser l’établissement et ses droits avant d’utiliser le RMS.');
           return;
@@ -198,6 +209,7 @@ export default function App() {
             : rows[0].id,
         }));
       } catch (error) {
+        if (active) setHotelsLoadFailed(true);
         if (active) setHotelsError(error instanceof Error ? error.message : 'Impossible de charger les hôtels depuis Supabase.');
       } finally {
         if (active) setHotelsLoading(false);
@@ -205,7 +217,7 @@ export default function App() {
     };
     void loadAccessibleHotels();
     return () => { active = false; };
-  }, [supabase, user?.id]);
+  }, [supabase, user?.id, hotelsReload]);
 
   // View switch: 'calendar' vs 'table' (default to 'table' so Table View is immediately active)
   const [viewMode, setViewMode] = useState<'calendar' | 'table'>('table');
@@ -557,15 +569,6 @@ export default function App() {
     showToast('Statut de surveillance RM mis à jour');
   };
 
-  const handleToggleYieldActive = (eventId: string) => {
-    setEvents((prev) =>
-      prev.map((e) => (e.id === eventId ? { ...e, isYieldActive: !e.isYieldActive } : e))
-    );
-    if (selectedEvent && selectedEvent.id === eventId) {
-      setSelectedEvent((prev) => (prev ? { ...prev, isYieldActive: !prev.isYieldActive } : null));
-    }
-    showToast('Politique Yield & Stop-Sell mise à jour pour cet événement');
-  };
 
 
   const handleOpenAddOnDate = (dateStr: string) => {
@@ -685,21 +688,41 @@ export default function App() {
   const pendingProposalsCount = proposals.filter((p) => p.status === 'pending').length;
 
   if (authLoading) return (
-    <div className="min-h-screen flex items-center justify-center bg-[#f8fafc]">
+    <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] dark:bg-slate-950">
       <div className="text-center space-y-3"><div className="mx-auto h-9 w-9 rounded-full border-4 border-violet-100 border-t-violet-600 animate-spin" /><p className="text-sm font-medium text-slate-600">Vérification de votre session sécurisée…</p></div>
     </div>
   );
   if (recoveryMode || !user) return <LoginPage authError={authError} recoveryMode={recoveryMode} />;
-  if (hotelsLoading) return <div className="min-h-screen flex items-center justify-center bg-[#f8fafc]"><div className="text-center space-y-3"><div className="mx-auto h-9 w-9 rounded-full border-4 border-violet-100 border-t-violet-600 animate-spin" /><p className="text-sm font-medium text-slate-600">Chargement des établissements autorisés depuis Supabase…</p></div></div>;
-  if (hotelsError || hotels.length === 0) return <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] p-6"><div className="max-w-xl rounded-2xl border border-amber-200 bg-white p-6 shadow-sm"><h1 className="text-lg font-bold text-slate-900">Portefeuille hôtelier indisponible</h1><p className="mt-2 text-sm text-slate-600">{hotelsError || 'Aucun hôtel actif accessible.'}</p><button onClick={() => window.location.reload()} className="mt-4 rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white">Réessayer</button></div></div>;
+  if (hotelsLoading) return <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] dark:bg-slate-950"><div className="text-center space-y-3"><div className="mx-auto h-9 w-9 rounded-full border-4 border-violet-100 border-t-violet-600 animate-spin" /><p className="text-sm font-medium text-slate-600">Chargement des établissements autorisés depuis Supabase…</p></div></div>;
+  // Organisation neuve : un administrateur doit pouvoir créer son premier hôtel.
+  if (!hotelsLoadFailed && hotels.length === 0 && supabase && ['admin', 'super_admin'].includes(user.role)) {
+    const Admin = MODULE_VIEWS.admin;
+    return (
+      <div className="min-h-screen bg-[#f8fafc] p-4 dark:bg-slate-950 sm:p-8">
+        <div className="mx-auto max-w-6xl space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-slate-700 dark:text-slate-200">Aucun hôtel actif. Créez le premier depuis l'onglet Hôtels, puis ouvrez le RMS.</p>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setHotelsReload((n) => n + 1)} className="rounded-xl bg-violet-600 px-3 py-2 text-sm font-semibold text-white hover:bg-violet-700">Ouvrir le RMS</button>
+              <button type="button" onClick={handleLogout} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">Déconnexion</button>
+            </div>
+          </div>
+          <React.Suspense fallback={null}>
+            <Admin supabase={supabase} hotel={EMPTY_HOTEL} hotels={[]} onSelectHotel={() => setHotelsReload((n) => n + 1)} onNavigate={() => undefined} showToast={showToast} />
+          </React.Suspense>
+        </div>
+      </div>
+    );
+  }
+  if (hotelsError || hotels.length === 0) return <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] dark:bg-slate-950 p-6"><div className="max-w-xl rounded-2xl border border-amber-200 bg-white p-6 shadow-sm"><h1 className="text-lg font-bold text-slate-900">Portefeuille hôtelier indisponible</h1><p className="mt-2 text-sm text-slate-600">{hotelsError || 'Aucun hôtel actif accessible.'}</p><button onClick={() => window.location.reload()} className="mt-4 rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white">Réessayer</button></div></div>;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f8fafc] text-slate-900 antialiased font-sans">
+    <div className="min-h-screen flex flex-col bg-[#f8fafc] text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased font-sans">
       {/* Top Navbar */}
       <React.Suspense fallback={null}><Navbar
         hotels={hotels}
         selectedHotelId={filterState.selectedHotelId}
-        onSelectHotel={(id) => handleFilterChange({ selectedHotelId: id })}
+        onSelectHotel={(id) => { if (id === 'all') setActiveTab('portfolio'); else handleFilterChange({ selectedHotelId: id }); }}
         pendingSuggestionsCount={pendingSuggestionsCount}
         onOpenSuggestions={() => {
           setActiveTab('flowboard');
@@ -724,6 +747,8 @@ export default function App() {
         {/* Sidebar Navigation (Slim Icon-Rail) */}
         <React.Suspense fallback={null}><Sidebar
           activeTab={activeTab}
+          mode={sidebarMode}
+          onModeChange={handleSidebarModeChange}
           onChangeTab={(tab) => {
             setActiveTab(tab);
             setIsMobileMenuOpen(false);
@@ -738,11 +763,26 @@ export default function App() {
 
         {/* Dynamic Content Viewport */}
         <main
-          className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 min-w-0 transition-[margin] duration-200 ease-in-out lg:ml-16 w-full"
+          className={`flex-1 p-4 sm:p-6 lg:p-8 space-y-6 min-w-0 transition-[margin] duration-200 ease-in-out w-full ${sidebarMode === 'full' ? 'lg:ml-60' : sidebarMode === 'compact' ? 'lg:ml-16' : ''}`}
         >
-          {eventDataLoading ? <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">Chargement des événements validés et de leurs preuves depuis Supabase…</div> : null}
-          {eventDataError ? <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">Veille événementielle : {eventDataError}</div> : null}
+          {eventDataLoading && EVENT_TABS.has(activeTab) ? <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">Chargement des événements validés et de leurs preuves depuis Supabase…</div> : null}
+          {eventDataError && EVENT_TABS.has(activeTab) ? <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">Veille événementielle : {eventDataError}</div> : null}
           <React.Suspense fallback={<div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">Chargement du module…</div>}>
+          {isModuleTab(activeTab) && currentHotel && supabase && (() => {
+            const View = MODULE_VIEWS[activeTab];
+            return (
+              <View
+                key={`${activeTab}:${currentHotel.id}`}
+                supabase={supabase}
+                hotel={currentHotel}
+                hotels={hotels}
+                onSelectHotel={(id) => handleFilterChange({ selectedHotelId: id })}
+                onNavigate={setActiveTab}
+                initialPeriod={navPeriod}
+                showToast={showToast}
+              />
+            );
+          })()}
           {/* TAB: CALENDRIER & ÉVÉNEMENTS (VUE TABLEAU / CALENDRIER / VACANCES SCOLAIRES) */}
           {activeTab === 'calendar' && (
             <div className="space-y-6">
@@ -1037,7 +1077,6 @@ export default function App() {
         selectedHotelId={filterState.selectedHotelId}
         onToggleFavorite={handleToggleFavorite}
         onToggleWatchlist={handleToggleWatchlist}
-        onToggleYieldActive={handleToggleYieldActive}
       />
 
       {/* Modal: Add Event */}

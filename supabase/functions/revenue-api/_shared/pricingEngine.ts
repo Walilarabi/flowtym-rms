@@ -1,5 +1,5 @@
 /**
- * FLOWTYM RMS — moteur de recommandation tarifaire (pricing_v3_5_room_type).
+ * FLOWTYM RMS — moteur de recommandation tarifaire (pricing_v3_8_room_type).
  *
  * Fonction pure : elle ne lit ni la base ni l'horloge. L'Edge Function charge
  * les données, appelle `generateRoomTypeRecommendations` avec un instant
@@ -20,15 +20,20 @@
  */
 import {
   buildRoomTypeRecommendation,
+  rateBounds,
   type RoomTypeRecommendationResult,
   type RoomTypeSignalKey,
 } from "./roomTypeRecommendationEngine.ts";
 import { calculateLeadDays, calculateMedian, calculatePickupWindow, otbAsOf, type OtbSnapshot } from "./kpi.ts";
 import { buildEventSignals, parseEventSignalConfig, type EventImpactInput, type EventSignalConfig } from "./eventSignal.ts";
 import { calendarContextFor, type SchoolZone } from "./frenchCalendar.ts";
+import { residualForRoomType, type Economics, type ElasticityRange, type ImpactContext } from "./priceImpact.ts";
+import { chooseStrategyPrice, type EffectiveStrategy, type StrategyChoice } from "./pricingStrategy.ts";
 
 /** v3.2 : signal événementiel recalé (jamais baissier), fenêtre d'impact, exclusions datées, contexte calendaire. */
-export const ENGINE_VERSION = "pricing_v3_5_room_type";
+export const ENGINE_VERSION = "pricing_v3_8_room_type";
+/** Version portée par une cellule seulement quand une stratégie est active ; sans stratégie, rien ne change (docs/PRICING_ENGINE.md §2). */
+export const STRATEGY_ENGINE_VERSION = "pricing_v3_8_strategy";
 export const SIGNAL_KEYS: RoomTypeSignalKey[] = ["occupancy", "pickup", "event", "compset", "market_demand"];
 export type PickupWindowKey = "24h" | "3d" | "7d";
 const PICKUP_WINDOWS: PickupWindowKey[] = ["24h", "3d", "7d"];
@@ -97,8 +102,10 @@ export interface PricingConfig {
     scoreShrinkage: "coverage" | "none";
     /** true (défaut) : le carnet attendu, s'il est fourni, sert de garde-fou contre les réservations fantômes. */
     expectedOtbGuard: boolean;
-    /** false (défaut) : pas de baisse quand le tarif est déjà sous la médiane concurrente et que le marché n'est pas faible. */
+    /** false (défaut) : jamais de baisse quand le tarif est déjà sous la médiane concurrente, même si le marché est faible (v3.7). */
     allowCutBelowCompsetMedian: boolean;
+    /** "relative" (défaut, v3.7) : indice de demande lu par rapport aux nuits voisines du même relevé ; "absolute" : ancien calcul. */
+    marketDemandReading: "relative" | "absolute";
   };
   /** Déclaration de calibration (`pricing_v1.calibration`) ; null = moteur non calibré (cas actuel). */
   calibration: { calibratedAt: string; protocolVersion: string; datasetLabel: string } | null;
@@ -227,6 +234,10 @@ export function parsePricingConfig(
   if (expectedOtbGuard === null || allowCutBelowCompsetMedian === null) {
     return { ok: false, error: "expected_otb_guard et allow_cut_below_compset_median doivent valoir true ou false" };
   }
+  const marketDemandReading = cfg.market_demand_reading == null ? "relative" : str(cfg.market_demand_reading);
+  if (marketDemandReading !== "relative" && marketDemandReading !== "absolute") {
+    return { ok: false, error: "market_demand_reading (relative|absolute) invalide" };
+  }
   const independentSources = cfg.independent_sources_rule == null ? "families" : str(cfg.independent_sources_rule);
   const scoreShrinkage = cfg.score_shrinkage == null ? "coverage" : str(cfg.score_shrinkage);
   if ((independentSources !== "families" && independentSources !== "signals") || (scoreShrinkage !== "coverage" && scoreShrinkage !== "none")) {
@@ -275,6 +286,7 @@ export function parsePricingConfig(
       scoreShrinkage: scoreShrinkage as "coverage" | "none",
       expectedOtbGuard,
       allowCutBelowCompsetMedian,
+      marketDemandReading,
     },
     calibration,
     paceCurveSource: paceSourceRaw as PricingConfig["paceCurveSource"],
@@ -333,6 +345,27 @@ export function configWarnings(config: PricingConfig): string[] {
     w.push("Courbe de montée en charge non calibrée sur l'historique de l'hôtel : c'est une hypothèse.");
   }
   return w;
+}
+
+/** Fenêtre (jours avant et après la nuit) et nombre minimal de nuits pour situer l'indice de demande. */
+export const MARKET_DEMAND_REFERENCE_DAYS = 14;
+export const MARKET_DEMAND_REFERENCE_MIN_NIGHTS = 10;
+
+/**
+ * Lecture de l'indice de demande du marché (v3.7).
+ *
+ * L'indice Lighthouse n'est pas centré sur 50 : sur l'export réel du 29/12/2026, sa médiane d'hiver
+ * est de 27. Lu tel quel, il disait « marché faible » presque chaque nuit. On le compare donc à la
+ * médiane des nuits voisines du même relevé, qui partagent la saison et, à deux semaines près, le
+ * délai avant l'arrivée : 50 = demande habituelle à cette période. Ce que la lecture ne dit plus :
+ * si toute la période est faible (c'est le rôle du carnet et de la courbe de montée en charge).
+ * Trop peu de nuits voisines : lecture brute, déclarée comme telle dans la preuve.
+ */
+export function readMarketDemand(index: number, neighbours: number[]): { value: number; reference: number | null } {
+  const reference = neighbours.length >= MARKET_DEMAND_REFERENCE_MIN_NIGHTS ? calculateMedian(neighbours) : null;
+  if (reference === null || reference <= 0 || reference >= 100) return { value: clamp(index, 0, 100), reference: null };
+  const value = index <= reference ? 50 * index / reference : 50 + 50 * (index - reference) / (100 - reference);
+  return { value: clamp(value, 0, 100), reference };
 }
 
 // ---------------------------------------------------------------------------
@@ -415,7 +448,24 @@ export interface ExpectedOtbInput {
   warnings?: string[];
 }
 
+/** Demande de l'hôtel pour une nuit (loadDemandForecast), utilisée seulement par les objectifs de stratégie. */
+export type NightDemand = { capacity: number; booked: number; unconstrained: number | null; p10: number | null; p50: number | null; p90: number | null };
+export type StrategyPlan = {
+  resolve: (stayDate: string, roomTypeId: string) => EffectiveStrategy | null;
+  demandByDate: Map<string, NightDemand>;
+  elasticity: ElasticityRange;
+  economics: Economics;
+};
+/** Contexte d'impact d'une cellule ; null si la prévision manque. Partagé par le moteur, la simulation et l'essai manuel. */
+export function impactContextFor(plan: Pick<StrategyPlan, "demandByDate" | "elasticity" | "economics">, stayDate: string,
+  cell: { currentRate: number; roomTypeRooms: number | null; roomTypeLeft: number | null }): ImpactContext | null {
+  const night = plan.demandByDate.get(stayDate);
+  const rest = night ? residualForRoomType({ ...night, roomTypeRooms: cell.roomTypeRooms, roomTypeLeft: cell.roomTypeLeft }) : null;
+  return rest ? { currentRate: cell.currentRate, ...rest, elasticity: plan.elasticity, economics: plan.economics } : null;
+}
+
 export type SkipReason =
+  | "current_rate_outside_strategy_bounds"
   | "base_rate_observation_missing_or_unavailable"
   | "stale_base_rate_observation"
   | "current_rate_outside_configured_bounds"
@@ -673,7 +723,7 @@ const SIGNAL_LABELS: Record<RoomTypeSignalKey, string> = {
 // Moteur
 // ---------------------------------------------------------------------------
 
-export function generateRoomTypeRecommendations(input: EngineInput, config: PricingConfig): CellResult[] {
+export function generateRoomTypeRecommendations(input: EngineInput, config: PricingConfig, strategyPlan: StrategyPlan | null = null): CellResult[] {
   const asOfMs = ms(input.asOf);
   if (asOfMs === null) throw new Error("asOf must be an ISO timestamp");
   const allowed = new Set(input.allowedSourceStatuses);
@@ -755,6 +805,17 @@ export function generateRoomTypeRecommendations(input: EngineInput, config: Pric
       const current = rateObs.rate;
       if (current < config.floor || current > config.ceiling) {
         results.push({ stayDate, roomType, status: "skipped", reason: "current_rate_outside_configured_bounds" });
+        continue;
+      }
+      // Stratégie de la cellule : elle ne peut que resserrer les garde-fous de l'hôtel.
+      const strategy = strategyPlan?.resolve(stayDate, roomType.id) ?? null;
+      const floor = Math.max(config.floor, strategy?.params.floor ?? 0);
+      const ceiling = Math.min(config.ceiling, strategy?.params.ceiling ?? Infinity);
+      const maxChangePct = Math.min(config.maxChangePct, strategy?.params.maxChangePct ?? Infinity);
+      const rateAdjustmentsPct = !strategy || strategy.params.intensity === 1 ? config.rateAdjustmentsPct
+        : Object.fromEntries(Object.entries(config.rateAdjustmentsPct).map(([k, v]) => [k, v * strategy.params.intensity])) as PricingConfig["rateAdjustmentsPct"];
+      if (current < floor || current > ceiling) {
+        results.push({ stayDate, roomType, status: "skipped", reason: "current_rate_outside_strategy_bounds" });
         continue;
       }
       const lastDecision = latestKnown(decisionsByCell.get(key) ?? [], (d) => d.decision_at as string, asOfMs);
@@ -1023,14 +1084,25 @@ export function generateRoomTypeRecommendations(input: EngineInput, config: Pric
       // Demande marché
       const market = marketByDate.get(stayDate) ?? null;
       const marketIndex = toNumber(market?.demand_index);
+      let marketReading: Record<string, unknown> = {};
       if (config.marketDemand) {
         if (marketIndex !== null) {
-          signals.market_demand.value = clamp(marketIndex, 0, 100);
-          reasons.push(`Indice de demande marché ${round(marketIndex, 0)}/100`);
+          const night = Date.parse(`${stayDate}T00:00:00Z`);
+          const neighbours: number[] = [];
+          for (let k = -MARKET_DEMAND_REFERENCE_DAYS; k <= MARKET_DEMAND_REFERENCE_DAYS; k++) {
+            if (k === 0) continue;
+            const other = marketByDate.get(new Date(night + k * 24 * HOUR_MS).toISOString().slice(0, 10));
+            const v = toNumber(other?.demand_index);
+            if (v !== null && (other?.source_system ?? null) === (market?.source_system ?? null)) neighbours.push(v);
+          }
+          const read = readMarketDemand(marketIndex, config.hardening.marketDemandReading === "relative" ? neighbours : []);
+          signals.market_demand.value = read.value;
+          marketReading = { mode: read.reference === null ? "absolute" : "relative", reference: read.reference, neighbourNights: neighbours.length };
+          reasons.push(`Indice de demande marché ${round(marketIndex, 0)}/100${read.reference === null ? "" : `, habituel à cette période ${round(read.reference, 0)}`}`);
         } else {
           signals.market_demand.missingReason = "no_fresh_market_demand";
         }
-        signals.market_demand.detail = market ? { observedAt: market.observed_at, index: marketIndex, sourceSystem: (market.source_system as string | undefined) ?? "lighthouse" } : {};
+        signals.market_demand.detail = market ? { observedAt: market.observed_at, index: marketIndex, sourceSystem: (market.source_system as string | undefined) ?? "lighthouse", ...marketReading } : {};
       }
 
       // Tarif observé il y a 24 h : la variation maximale est journalière, pas par calcul.
@@ -1040,10 +1112,7 @@ export function generateRoomTypeRecommendations(input: EngineInput, config: Pric
       const decisionConfig = {
         weights: config.weights,
         thresholds: config.thresholds,
-        rateAdjustmentsPct: config.rateAdjustmentsPct,
-        floor: config.floor,
-        ceiling: config.ceiling,
-        maxChangePct: config.maxChangePct,
+        rateAdjustmentsPct, floor, ceiling, maxChangePct,
         minimumSources: config.minimumSources,
         minimumWeightCoveragePct: config.minimumWeightCoveragePct,
         countIndependentFamilies: config.hardening.independentSources === "families",
@@ -1066,9 +1135,24 @@ export function generateRoomTypeRecommendations(input: EngineInput, config: Pric
       // éloignée du tarif actuel ; des sens opposés donnent un maintien.
       let phantomHeld = false;
       if (phantomGuard?.applied) {
-        const unguarded = buildRoomTypeRecommendation({ ...decisionInput, signals: unguardedSignalValues }, decisionConfig);
+        const unguarded = buildRoomTypeRecommendation({
+          ...decisionInput,
+          // unguardedSignalValues est figé avant le calcul de la concurrence, de la demande marché et de
+          // l'événement : seuls l'occupation et le pickup y sont à reprendre. Lire le reste ici ferait
+          // toujours conclure « données insuffisantes » et annulerait tout mouvement.
+          signals: {
+            ...Object.fromEntries(SIGNAL_KEYS.map((k) => [k, signals[k].value])) as Record<RoomTypeSignalKey, number | null>,
+            occupancy: unguardedSignalValues.occupancy,
+            pickup: unguardedSignalValues.pickup,
+          },
+        }, decisionConfig);
         const g = decision.deltaAmount, u = unguarded.deltaAmount;
-        if (g !== 0 && (u === 0 || Math.sign(g) !== Math.sign(u))) {
+        if (g !== 0 && u === 0) {
+          // La lecture brute maintient déjà : on garde ce maintien et son motif. Aucun signal n'a
+          // changé de sens, il n'y a donc pas d'arbitrage à demander pour carnet douteux.
+          // La couverture reste celle, plus basse, du carnet attendu.
+          decision = { ...unguarded, confidenceScore: Math.min(unguarded.confidenceScore, decision.confidenceScore) };
+        } else if (g !== 0 && Math.sign(g) !== Math.sign(u)) {
           phantomHeld = true;
           decision = { ...decision, sufficient: false, requestedPct: 0, suggestedBar: current, deltaAmount: 0, deltaPct: 0, strategyCode: "HOLD_PHANTOM_BOOKINGS" };
         } else if (Math.abs(u) < Math.abs(g)) {
@@ -1077,16 +1161,29 @@ export function generateRoomTypeRecommendations(input: EngineInput, config: Pric
         phantomGuard = { ...phantomGuard, unguardedSuggestedBar: unguarded.suggestedBar, heldOppositeDirection: phantomHeld };
       }
 
-      // Pas de baisse « par réflexe » (v3.5) : occupation faible ne veut pas dire prix trop élevé.
-      // Si le tarif de référence est déjà sous la médiane concurrente et qu'aucune source externe
-      // ne montre un marché faible, une baisse n'est pas étayée : le problème est ailleurs
-      // (visibilité, distribution, conditions, contenu). Maintien, arbitrage humain.
+      // Pas de baisse « par réflexe » : occupation faible ne veut pas dire prix trop élevé. Si le
+      // tarif de référence est déjà sous la médiane concurrente, une baisse n'est pas étayée : le
+      // frein est peut-être ailleurs (visibilité, distribution, conditions, contenu). Maintien,
+      // arbitrage humain. v3.7 : l'exception « marché faible » est supprimée, elle s'appliquait
+      // presque toutes les nuits d'hiver et vidait la règle de son effet.
       let cutHeldBelowMarket = false;
       if (!config.hardening.allowCutBelowCompsetMedian && decision.deltaAmount < 0 && compsetGapPct !== null && compsetGapPct > 0) {
-        const marketWeak = signals.market_demand.value !== null && signals.market_demand.value < config.thresholds.normal;
-        if (!marketWeak) {
-          cutHeldBelowMarket = true;
-          decision = { ...decision, sufficient: false, requestedPct: 0, suggestedBar: current, deltaAmount: 0, deltaPct: 0, strategyCode: "HOLD_CUT_ALREADY_BELOW_MARKET" };
+        cutHeldBelowMarket = true;
+        decision = { ...decision, sufficient: false, requestedPct: 0, suggestedBar: current, deltaAmount: 0, deltaPct: 0, strategyCode: "HOLD_CUT_ALREADY_BELOW_MARKET" };
+      }
+      // Objectif de la stratégie : dernière étape du même calcul, jamais sur un maintien imposé par les données.
+      let strategyChoice: StrategyChoice | null = null;
+      const engineBar = decision.suggestedBar;
+      if (strategy && decision.sufficient) {
+        const bounds = rateBounds(current, dailyReferenceBar, { floor, ceiling, maxChangePct });
+        strategyChoice = chooseStrategyPrice({
+          current, base: decision.suggestedBar, lower: bounds.dailyLower, upper: bounds.upper, params: strategy.params, currency: input.currency,
+          cutAllowed: config.hardening.allowCutBelowCompsetMedian || compsetGapPct === null || compsetGapPct <= 0,
+          impact: impactContextFor(strategyPlan!, stayDate, { currentRate: current, roomTypeRooms: roomCount, roomTypeLeft: roomsRemaining }),
+        });
+        if (strategyChoice.price !== decision.suggestedBar) {
+          const deltaAmount = round(strategyChoice.price - current), deltaPct = round(deltaAmount / current * 100);
+          decision = { ...decision, suggestedBar: strategyChoice.price, deltaAmount, deltaPct, requestedPct: deltaPct };
         }
       }
       for (const k of decision.availableSignals) {
@@ -1099,8 +1196,7 @@ export function generateRoomTypeRecommendations(input: EngineInput, config: Pric
         explanation = "MAINTENIR : lu avec le carnet attendu (réservations susceptibles d'être annulées retirées), le signal change de sens par rapport au carnet brut ;" +
           " la donnée ne permet pas de trancher. Arbitrage du revenue manager requis.";
       } else if (cutHeldBelowMarket) {
-        explanation = `MAINTENIR : les signaux internes demanderaient une baisse, mais le tarif de référence est déjà ${round(compsetGapPct as number, 1)} % sous la médiane concurrente` +
-          ` et aucune source externe ne montre un marché faible${signals.market_demand.value === null ? " (demande marché inconnue)" : ""}.` +
+        explanation = `MAINTENIR : les signaux internes demanderaient une baisse, mais le tarif de référence est déjà ${round(compsetGapPct as number, 1)} % sous la médiane concurrente.` +
           " Rien ne prouve qu'une baisse remplirait l'hôtel : vérifier visibilité, distribution, conditions et restrictions avant de toucher au prix.";
       } else if (decision.sufficient) {
         const direction = decision.deltaAmount > 0 ? "hausse" : decision.deltaAmount < 0 ? "baisse" : "maintien";
@@ -1125,8 +1221,14 @@ export function generateRoomTypeRecommendations(input: EngineInput, config: Pric
           ` insuffisante pour justifier une variation.${missing.length ? ` Manquent : ${missing.map((k) => `${SIGNAL_LABELS[k]} (${signals[k].missingReason})`).join(", ")}.` : ""}`;
       }
 
+      if (strategy) explanation += ` Stratégie « ${strategy.name} » (version ${strategy.version}). ${strategyChoice?.explanation ?? "Objectif non appliqué : le moteur maintient le tarif."}`;
+
       const evidence: Record<string, unknown> = {
-        engineVersion: ENGINE_VERSION,
+        engineVersion: strategy ? STRATEGY_ENGINE_VERSION : ENGINE_VERSION,
+        ...(strategy ? { strategy: {
+          id: strategy.id, name: strategy.name, kind: strategy.kind, version: strategy.version, assignmentId: strategy.assignmentId, selectedBecause: strategy.reason,
+          params: strategy.params, engineBar, choice: strategyChoice, elasticity: strategyPlan!.elasticity, economics: strategyPlan!.economics,
+        } } : {}),
         asOf: input.asOf,
         leadDays,
         roomType: { id: roomType.id, code: roomType.code, name: roomType.name, roomsCount: roomCount },
@@ -1161,7 +1263,7 @@ export function generateRoomTypeRecommendations(input: EngineInput, config: Pric
         totalWeight: decision.totalWeight,
         confidenceIsSourceCoverage: true,
         requestedPct: decision.requestedPct,
-        guardrails: { floor: config.floor, ceiling: config.ceiling, maxChangePct: config.maxChangePct, dailyReferenceBar, dailyCapApplied: decision.dailyCapApplied },
+        guardrails: { floor, ceiling, maxChangePct, dailyReferenceBar, dailyCapApplied: decision.dailyCapApplied },
         rawScore: decision.rawScore,
         effectiveScore: decision.score,
         contributionsSumTo: "rawScore",

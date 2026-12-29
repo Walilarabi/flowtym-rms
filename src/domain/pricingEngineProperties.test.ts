@@ -1,5 +1,5 @@
 /**
- * Tests par propriétés du moteur tarifaire (pricing_v3_5_room_type).
+ * Tests par propriétés du moteur tarifaire (pricing_v3_8_room_type).
  *
  * Jeu entièrement synthétique, généré par un pseudo-aléatoire à graine fixe (reproductible) :
  * aucune donnée hôtelière réelle. Ces tests vérifient des invariants de conception (monotonie,
@@ -339,8 +339,25 @@ test("P12 carnet attendu : il ne rend jamais une proposition plus agressive (mê
     assert.ok(Math.abs(d1) <= Math.abs(d0) + 1e-9, `cas ${i} : amplitude ${d0} → ${d1}`);
     assert.ok(withGuard.decision.confidenceScore <= without.decision.confidenceScore);
     if (Math.abs(d1) < Math.abs(d0)) softened++;
+    // Un maintien déjà lu sur le carnet brut garde son motif : « carnet douteux » exige des sens opposés.
+    const guard = withGuard.evidence.phantomGuard as { applied: boolean; unguardedSuggestedBar?: number } | null;
+    if (guard?.applied && guard.unguardedSuggestedBar === ctx.current) assert.notEqual(withGuard.decision.strategyCode, "HOLD_PHANTOM_BOOKINGS", `cas ${i} : motif trompeur`);
   }
   assert.ok(softened > 20, "le garde-fou doit réellement modérer une partie des cas");
+});
+
+test("P12 bis carnet attendu égal au carnet réservé : la décision est celle du moteur sans garde-fou", () => {
+  const r = rng(1299);
+  let moved = 0;
+  for (let i = 0; i < CASES * 2; i++) {
+    const ctx = randomCtx(r);
+    const rooms = int(r, Math.max(1, ctx.pickupRooms), 30);
+    const d0 = run(ctx, rooms).decision.deltaAmount;
+    assert.equal(run(ctx, rooms, { expectedOtb: expected(rooms, rooms) }).decision.deltaAmount, d0, `cas ${i}`);
+    // Une chambre douteuse sur trente ne doit pas annuler tous les mouvements.
+    if (d0 !== 0 && run(ctx, rooms, { expectedOtb: expected(rooms, rooms * 0.98) }).decision.deltaAmount !== 0) moved++;
+  }
+  assert.ok(moved > 20, `le garde-fou annule presque tout mouvement (${moved})`);
 });
 
 test("P13 carnet attendu : 28 chambres réservées dont 6 attendues ne déclenchent pas de hausse ; la couverture affichée baisse", () => {
@@ -370,7 +387,7 @@ test("P14 carnet attendu calculé sur une autre source que le carnet lu : non ap
 
 // ------------------------------------------------------------------ baisse « par réflexe »
 
-test("P15 occupation faible mais tarif déjà sous le marché : pas de baisse sans marché faible", () => {
+test("P15 occupation faible mais tarif déjà sous le marché : jamais de baisse, même marché faible", () => {
   const ctx: Ctx = { ...randomCtx(rng(1515)), weights: { occupancy: 50, pickup: 20, event: 0, compset: 20, market_demand: 10 },
     adjustments: { low: -8, normal: 0, high: 5, exceptional: 10 }, paceCurve: true, compsetMedian: 128, marketIndex: null,
     eventScore: null, pickupRooms: 0, current: 100, minimumSources: 2, maxChangePct: 15 };
@@ -380,7 +397,7 @@ test("P15 occupation faible mais tarif déjà sous le marché : pas de baisse sa
   assert.equal(held.decision.strategyCode, "HOLD_CUT_ALREADY_BELOW_MARKET");
   assert.match(held.explanation, /Rien ne prouve qu'une baisse remplirait l'hôtel/);
   const weakMarket = run({ ...ctx, marketIndex: 10 }, 3);
-  assert.ok(weakMarket.decision.deltaAmount < 0, "marché faible attesté : la baisse reste possible");
+  assert.equal(weakMarket.decision.strategyCode, "HOLD_CUT_ALREADY_BELOW_MARKET", "v3.7 : un marché faible ne lève plus la règle");
   const aboveMarket = run({ ...ctx, compsetMedian: 90 }, 3);
   assert.ok(aboveMarket.decision.deltaAmount < 0, "au-dessus du marché : la baisse reste possible");
   const allowed = run(ctx, 3, {}, { allow_cut_below_compset_median: true });

@@ -6,7 +6,7 @@
  *     --out backtest-data/hotel
  *
  * reservations.csv (virgules, en-tête obligatoire, AUCUNE donnée nominative) :
- *   reservation_key,status,booked_at,cancelled_at,arrival_date,departure_date,rooms_count,channel,room_type_code
+ *   reservation_key,status,booked_at,cancelled_at,arrival_date,departure_date,rooms_count,channel,room_type_code[,rate_plan_label]
  *   status : confirmed | checked_out | cancelled ; dates ISO.
  *
  * Écrit dans --out (dossier ignoré par git, dépôt public) :

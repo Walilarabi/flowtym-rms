@@ -782,22 +782,6 @@ export const MarketCalendarView: React.FC<MarketCalendarViewProps> = ({
 
           {/* Quick controls: Hotel selector + Year toggle + Plein écran + Export PDF */}
           <div className="flex flex-wrap items-center gap-2.5">
-            {/* Hotel Selector */}
-            <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
-              <Building2 className="w-4 h-4 text-slate-500" />
-              <span className="text-xs font-medium text-slate-600">Hôtel cible :</span>
-              <select
-                value={selectedHotelId}
-                onChange={(e) => onSelectHotel(e.target.value)}
-                className="bg-transparent text-xs font-bold text-slate-800 focus:outline-hidden cursor-pointer"
-              >
-                {hotels.map((h) => (
-                  <option key={h.id} value={h.id}>
-                    {h.name} ({h.city})
-                  </option>
-                ))}
-              </select>
-            </div>
 
             {/* Year Switcher (2026 / 2027) */}
             <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-xs font-bold">
@@ -908,7 +892,7 @@ export const MarketCalendarView: React.FC<MarketCalendarViewProps> = ({
                 : 'bg-rose-50/50 border-rose-200 hover:bg-rose-50'
             }`}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
               <span className="text-xs font-bold text-rose-800 flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
                 Forte Demande
@@ -919,7 +903,7 @@ export const MarketCalendarView: React.FC<MarketCalendarViewProps> = ({
               {totalForte} <span className="text-xs font-semibold text-rose-700">jours</span>
             </div>
             <div className="text-[11px] text-rose-700 mt-1">
-              Hausse ADR requise (+25% à +45%) · Min stay 3 nuits
+              Remplissage ou événement au-dessus de 80
             </div>
           </div>
 
@@ -932,7 +916,7 @@ export const MarketCalendarView: React.FC<MarketCalendarViewProps> = ({
                 : 'bg-amber-50/50 border-amber-200 hover:bg-amber-50'
             }`}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
               <span className="text-xs font-bold text-amber-800 flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
                 Demande Moyenne
@@ -943,7 +927,7 @@ export const MarketCalendarView: React.FC<MarketCalendarViewProps> = ({
               {totalMoyenne} <span className="text-xs font-semibold text-amber-700">jours</span>
             </div>
             <div className="text-[11px] text-amber-700 mt-1">
-              Pilotage actif du pickup · ADR +10% à +20%
+              Entre 55 et 80 : remontée à suivre
             </div>
           </div>
 
@@ -956,7 +940,7 @@ export const MarketCalendarView: React.FC<MarketCalendarViewProps> = ({
                 : 'bg-emerald-50/50 border-emerald-200 hover:bg-emerald-50'
             }`}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
               <span className="text-xs font-bold text-emerald-800 flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
                 Faible Demande
@@ -967,18 +951,17 @@ export const MarketCalendarView: React.FC<MarketCalendarViewProps> = ({
               {totalFaible} <span className="text-xs font-semibold text-emerald-700">jours</span>
             </div>
             <div className="text-[11px] text-emerald-700 mt-1">
-              Actions commerciales · Packages & Annulation libre
+              Sous 55. Les nuits sans donnée ne sont pas classées
             </div>
           </div>
 
           {/* KPI 4: TO Prévisionnel Moyen */}
           <div className="p-3.5 rounded-xl border border-violet-200 bg-violet-50/50">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
               <span className="text-xs font-bold text-violet-800 flex items-center gap-1.5">
                 <Percent className="w-3.5 h-3.5 text-violet-600" />
                 Remplissage moyen de l'hôtel
               </span>
-              <span className="text-xs text-violet-600 font-semibold">{currentHotel.name}</span>
             </div>
             <div className="text-2xl font-black text-violet-950 mt-1 tabular-nums">
               {combinedAvgTO === null ? '—' : `${combinedAvgTO} %`}
@@ -1068,9 +1051,6 @@ export const MarketCalendarView: React.FC<MarketCalendarViewProps> = ({
               </span>
               <h2 className="text-base font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
                 Courbe d'Évolution de la Demande & Pics de Tension
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                  Recharts Analytics
-                </span>
               </h2>
             </div>
             <p className="text-xs text-slate-500">
@@ -1553,7 +1533,7 @@ export const MarketCalendarView: React.FC<MarketCalendarViewProps> = ({
                   </span>
                 </div>
                 <p className="text-xs text-rose-900/80 mt-0.5">
-                  Pics de tension identifiés avec saturation prévisionnelle de la capacité hôtelière. Décision immédiate recommandée : fermeture des tarifs promotionnels (OTA), hausse de l'ADR (+25% à +45%) et application d'un séjour minimum (MinLOS 2-3 nuits).
+                  Dates dont le remplissage ou l'événement validé dépasse le seuil. Le prix et les restrictions se décident dans Décisions RM et Stratégies & restrictions, à partir du calcul du moteur.
                 </p>
               </div>
             </div>

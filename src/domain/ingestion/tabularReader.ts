@@ -170,10 +170,14 @@ export function readJson(bytes: Uint8Array, name = "JSON"): RawTable {
   if (!Array.isArray(records) || records.length === 0 || typeof records[0] !== "object" || records[0] === null) {
     throw new Error("Le JSON doit contenir un tableau d'objets (une entrée par ligne).");
   }
-  const keys: string[] = [];
-  for (const rec of records.slice(0, 500)) {
-    for (const k of Object.keys(rec as object)) if (!keys.includes(k)) keys.push(k);
-  }
+  if (records.length > MAX_IMPORT_ROWS) throw new Error(`Fichier trop volumineux : plus de ${MAX_IMPORT_ROWS} lignes. Découpez-le par période.`);
+  const bad = records.findIndex((r) => r === null || typeof r !== "object" || Array.isArray(r));
+  if (bad >= 0) throw new Error(`Entrée ${bad + 1} du JSON : un objet est attendu.`);
+  // Toutes les entrées sont lues : un champ absent des premières lignes ne doit pas disparaître en silence.
+  const seen = new Set<string>();
+  for (const rec of records) for (const k of Object.keys(rec as object)) seen.add(k);
+  if (seen.size > 500) throw new Error("Le JSON contient plus de 500 champs différents : un tableau d'objets homogènes est attendu.");
+  const keys = [...seen];
   const matrix: unknown[][] = [keys, ...records.map((rec) => keys.map((k) => {
     const v = (rec as Record<string, unknown>)[k];
     return v !== null && typeof v === "object" ? JSON.stringify(v) : v;
@@ -181,7 +185,29 @@ export function readJson(bytes: Uint8Array, name = "JSON"): RawTable {
   return { format: "json", sheets: [sheetFromMatrix(name, matrix, 0)], notes: [`Tableau lu depuis « ${path} » (${records.length} entrées).`] };
 }
 
+const MAX_UNZIPPED_BYTES = 250 * 1024 * 1024;
+
+/**
+ * Taille décompressée annoncée par le répertoire central d'un .xlsx (archive ZIP), ou null si ce
+ * n'est pas une archive lisible. Sert à refuser un petit fichier qui se décompresse en gigaoctets.
+ */
+export function declaredUnzippedSize(bytes: Uint8Array): number | null {
+  if (bytes.length < 22 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let end = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65_557); i--) if (view.getUint32(i, true) === 0x06054b50) { end = i; break; }
+  if (end < 0) return null;
+  const count = view.getUint16(end + 10, true);
+  let at = view.getUint32(end + 16, true), total = 0;
+  for (let k = 0; k < count && at + 46 <= bytes.length && view.getUint32(at, true) === 0x02014b50; k++) {
+    total += view.getUint32(at + 24, true);
+    at += 46 + view.getUint16(at + 28, true) + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+  }
+  return total;
+}
+
 export function readWorkbook(bytes: Uint8Array): RawTable {
+  if ((declaredUnzippedSize(bytes) ?? 0) > MAX_UNZIPPED_BYTES) throw new Error("Classeur refusé : son contenu décompressé dépasse 250 Mo. Découpez-le par période ou exportez-le en CSV.");
   const workbook = readWorkbookWithExactDates(bytes);
   const sheets: RawSheet[] = [];
   for (const name of workbook.SheetNames) {

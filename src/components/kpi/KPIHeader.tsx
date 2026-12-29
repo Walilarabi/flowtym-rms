@@ -120,7 +120,7 @@ export const KPIHeader: React.FC<KPIHeaderProps> = ({
                 Événements Hyper
               </div>
               <div className="text-[11px] text-rose-500 font-medium mt-1">
-                Stop-sell requis
+                Impact très fort
               </div>
             </div>
             <div className="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
@@ -151,7 +151,7 @@ export const KPIHeader: React.FC<KPIHeaderProps> = ({
                 Événements critiques
               </div>
               <div className="text-[11px] text-amber-600 font-medium mt-1">
-                Yield actif
+                Impact fort
               </div>
             </div>
             <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
@@ -213,7 +213,7 @@ export const KPIHeader: React.FC<KPIHeaderProps> = ({
                 À surveiller
               </div>
               <div className="text-[11px] text-amber-600 font-medium mt-1">
-                Alerte pricing
+                Impact à confirmer
               </div>
             </div>
             <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">

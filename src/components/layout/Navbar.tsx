@@ -97,7 +97,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-40 h-[60px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-800 px-4 sm:px-6 flex items-center transition-colors">
+    <header className={`sticky top-0 z-40 h-[60px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-800 px-4 sm:px-6 flex items-center transition-[margin] duration-200 motion-reduce:transition-none ${sidebarMode === 'full' ? 'lg:ml-60' : sidebarMode === 'compact' ? 'lg:ml-16' : ''}`}>
       <div className="flex items-center justify-between gap-4 w-full">
         {/* Left: Brand Identity + Mobile & Desktop Sidebar Toggles */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -137,12 +137,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </button>
           )}
-          <div className="w-9 h-9 rounded-xl bg-violet-600 flex items-center justify-center text-white shadow-sm shadow-violet-200 dark:shadow-none">
+          <div className={`hidden sm:flex w-9 h-9 rounded-xl bg-violet-600 items-center justify-center text-white ${sidebarMode === 'hidden' ? '' : 'lg:hidden'}`}>
             <div className="w-4 h-4 rounded-full border-2 border-white flex items-center justify-center">
               <div className="w-1.5 h-1.5 rounded-full bg-white/95" />
             </div>
           </div>
-          <div className="hidden sm:block">
+          <div className={`hidden ${sidebarMode === 'hidden' ? 'lg:block' : ''}`}>
             <div className="flex items-center gap-2">
               <span className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100">Flowtym</span>
               <span className="text-xs font-semibold px-2 py-0.5 rounded bg-violet-100/70 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 border border-transparent dark:border-violet-800/60">
@@ -191,11 +191,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={onOpenCommandPalette}
-              className="hidden md:flex items-center gap-2 px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/80 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700 rounded-xl text-xs transition-all cursor-pointer shadow-2xs"
+              className="hidden lg:flex items-center gap-2 px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/80 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700 rounded-xl text-xs transition-all cursor-pointer shadow-2xs"
               title="Recherche rapide et commandes (Ctrl+K / ⌘K)"
             >
               <Search className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
-              <span className="text-slate-500 dark:text-slate-400 hidden lg:inline">Recherche...</span>
+              <span className="text-slate-500 dark:text-slate-400 hidden xl:inline">Recherche...</span>
               <kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded text-[10px] font-mono text-slate-500 dark:text-slate-400 font-bold shadow-2xs">
                 Ctrl+K
               </kbd>
@@ -271,7 +271,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             title="Consulter les propositions d'événements à impact moyen (Score RM 30 à 59)"
           >
             <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-            <span className="hidden md:inline">Propositions</span>
+            <span className="hidden xl:inline">Propositions</span>
             {pendingProposalsCount > 0 && (
               <span className="w-5 h-5 bg-amber-500 text-white rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums">
                 {pendingProposalsCount}
@@ -301,14 +301,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-700 hover:opacity-80 transition-opacity cursor-pointer"
             >
               <div className="w-7 h-7 rounded-full bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300 border border-transparent dark:border-violet-800 flex items-center justify-center font-bold text-xs">
-                {user?.name ? user.name.split(' ').map((n) => n[0]).join('') : 'WL'}
+                {user?.name ? user.name.split(' ').map((n) => n[0]).join('').slice(0, 2) : '?'}
               </div>
-              <div className="hidden md:block text-left">
+              <div className="hidden xl:block text-left">
                 <div className="text-xs font-semibold text-slate-800 dark:text-slate-100 leading-none">
-                  {user?.name || 'Wali L.'}
+                  {user?.name || 'Utilisateur'}
                 </div>
                 <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  {user?.role || 'Head of RM'}
+                  {user?.role || ''}
                 </div>
               </div>
               <ChevronDown className="w-3 h-3 text-slate-400 dark:text-slate-500" />
@@ -319,7 +319,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="absolute right-0 mt-2 w-60 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-2 text-xs space-y-1.5 animate-in fade-in z-50">
                 <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800">
                   <div className="font-bold text-slate-900 dark:text-slate-100">{user?.name || 'Utilisateur'}</div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{user?.email || 'wali.larabi@flowtym.com'}</div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{user?.email || ''}</div>
                 </div>
 
                 {/* Theme Mode Selector inside Profile Menu */}

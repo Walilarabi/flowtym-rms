@@ -1,38 +1,15 @@
 import React from 'react';
 import {
-  LayoutGrid,
-  Gauge,
-  LineChart,
-  Calendar,
-  TrendingUp,
-  Database,
-  SlidersHorizontal,
-  Zap,
-  FileText,
-  Users,
-  LogOut,
-  Sparkles,
-  CalendarRange,
-  ClipboardCheck,
-  BookOpen,
+  LayoutGrid, Gauge, Calendar, TrendingUp, Database, SlidersHorizontal, Zap, FileText, Users, LogOut, CalendarRange,
+  ClipboardCheck, BookOpen, PanelLeftClose, PanelLeftOpen, Command, BellRing, UsersRound, CalendarDays, Target, Handshake,
+  LineChart, PiggyBank, Radar, Building2, Bot, MessageSquareText, ShieldCheck, Cable,
 } from 'lucide-react';
+import type { ModuleTab } from '../../modules/registry';
 
 export type NavTab =
-  | 'flowboard'
-  | 'market'
-  | 'explorer'
-  | 'calendar'
-  | 'forecast'
-  | 'sources'
-  | 'pricing'
-  | 'planning'
-  | 'connectivity'
-  | 'reports'
-  | 'settings'
-  | 'intelligence'
-  | 'opportunities'
-  | 'geo'
-  | 'guide';
+  | 'flowboard' | 'market' | 'explorer' | 'calendar' | 'forecast' | 'sources' | 'pricing' | 'planning' | 'connectivity'
+  | 'reports' | 'settings' | 'intelligence' | 'opportunities' | 'geo' | 'guide'
+  | ModuleTab;
 
 export type SidebarMode = 'compact' | 'full' | 'hidden';
 
@@ -49,151 +26,119 @@ export interface SidebarProps {
   userName?: string;
 }
 
-interface NavItem {
-  id: NavTab;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  badge?: string;
-}
+type Icon = React.ComponentType<{ className?: string }>;
+export type NavItem = { id: NavTab; label: string; icon: Icon };
 
-export const Sidebar: React.FC<SidebarProps> = ({
-  activeTab,
-  onChangeTab,
-  isMobileOpen = false,
-  onCloseMobile,
-  onLogout,
-  userInitials = 'NA',
-  userName = '',
-}) => {
-  // Ordre du menu = ordre de travail quotidien du revenue manager : situation, décisions,
-  // tarifs, prévision, puis contexte marché, données et administration.
-  const navItems: NavItem[] = [
-    { id: 'flowboard', label: 'Flowboard', icon: LayoutGrid },
+/** Ordre du menu = ordre de travail quotidien du revenue manager. Source unique : la palette Ctrl+K s'en sert aussi. */
+export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
+  { title: 'Piloter', items: [
+    { id: 'command', label: 'Centre de commande', icon: Command },
+    { id: 'alerts', label: 'Alertes', icon: BellRing },
+    { id: 'meetings', label: 'Revenue Meeting', icon: UsersRound },
+    { id: 'portfolio', label: 'Portefeuille', icon: Building2 },
+  ] },
+  { title: 'Décider', items: [
     { id: 'opportunities', label: 'Décisions RM', icon: ClipboardCheck },
-    { id: 'pricing', label: 'Pricing Intelligent', icon: SlidersHorizontal },
+    { id: 'ratecalendar', label: 'Calendrier tarifaire', icon: CalendarDays },
     { id: 'planning', label: 'Planning tarifaire', icon: CalendarRange },
-    { id: 'forecast', label: 'Prévisions de demande', icon: TrendingUp },
+    { id: 'strategies', label: 'Stratégies & restrictions', icon: Target },
+    { id: 'groups', label: 'Groupes & déplacement', icon: Handshake },
+  ] },
+  { title: 'Prévoir', items: [
+    { id: 'forecasting', label: 'Prévision 365 jours', icon: LineChart },
+    { id: 'budgets', label: 'Budget & atterrissage', icon: PiggyBank },
+    { id: 'reports', label: 'Rapports', icon: FileText },
+  ] },
+  { title: 'Marché', items: [
+    { id: 'compset', label: 'Rate shopper', icon: Radar },
     { id: 'market', label: 'Analyse du marché', icon: Gauge },
     { id: 'calendar', label: 'Veille Événementielle', icon: Calendar },
-    // « Veille géographique » retirée du menu le 11/12/2026 : écran vide (placeholder). Distance et périmètre
-    // sont calculés par événement dans la Veille événementielle (score de proximité).
+  ] },
+  { title: 'Données', items: [
     { id: 'sources', label: 'Données & Inventaire', icon: Database },
+    { id: 'connectors', label: 'Connecteurs PMS / CM', icon: Cable },
+  ] },
+  { title: 'Assistance', items: [
+    { id: 'assistant', label: 'Assistant RMS', icon: MessageSquareText },
+    { id: 'automation', label: 'Automatisation', icon: Bot },
+  ] },
+  // Écrans d'origine, conservés : chacun a un remplaçant plus complet plus haut dans le menu.
+  { title: 'Écrans d’origine', items: [
+    { id: 'flowboard', label: 'Flowboard', icon: LayoutGrid },
+    { id: 'pricing', label: 'Pricing Intelligent', icon: SlidersHorizontal },
+    { id: 'forecast', label: 'Demande & événements', icon: TrendingUp },
     { id: 'connectivity', label: 'Connectivité', icon: Zap },
-    { id: 'reports', label: 'Rapports', icon: FileText },
+  ] },
+  { title: 'Compte', items: [
     { id: 'settings', label: 'Paramètres & Profil', icon: Users },
+    { id: 'admin', label: 'Administration', icon: ShieldCheck },
     { id: 'guide', label: "Guide d'utilisation", icon: BookOpen },
-  ];
+  ] },
+];
 
+export const Sidebar: React.FC<SidebarProps> = ({
+  activeTab, onChangeTab, isMobileOpen = false, onCloseMobile, mode = 'full', onModeChange, onLogout, userInitials = 'NA', userName = '',
+}) => {
+  // Le tiroir mobile montre toujours les libellés : une rangée d'icônes muettes n'est pas lisible au doigt.
+  const labelled = mode === 'full' || isMobileOpen;
+  const text = labelled ? '' : 'sr-only';
   return (
     <>
-      {/* Mobile Backdrop */}
-      {isMobileOpen && (
-        <div
-          className="fixed inset-0 top-[60px] bg-slate-900/30 dark:bg-black/60 backdrop-blur-2xs z-30 lg:hidden"
-          onClick={onCloseMobile}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Slim Icon-Rail Sidebar matching reference screenshot */}
+      {isMobileOpen && <div className="fixed inset-0 top-[60px] z-30 bg-slate-900/30 backdrop-blur-2xs dark:bg-black/60 lg:hidden" onClick={onCloseMobile} aria-hidden="true" />}
       <aside
-        style={{ position: 'fixed' }}
-        className={`fixed left-0 top-0 bottom-0 h-screen w-16 bg-white dark:bg-slate-900 border-r border-slate-200/90 dark:border-slate-800 flex flex-col justify-between items-center py-3.5 z-40 transition-transform duration-200 ${
-          isMobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full lg:translate-x-0'
+        className={`fixed bottom-0 left-0 top-0 z-40 flex h-screen flex-col border-r border-slate-200/90 bg-white transition-[transform,width] duration-200 motion-reduce:transition-none dark:border-slate-800 dark:bg-slate-900 ${labelled ? 'w-60' : 'w-16'} ${
+          isMobileOpen ? 'translate-x-0 shadow-2xl' : `-translate-x-full ${mode === 'hidden' ? '' : 'lg:translate-x-0'}`
         }`}
       >
-        {/* Top: Logo Flowtym purple rounded badge */}
-        <div className="flex flex-col items-center gap-4">
-          <button
-            type="button"
-            onClick={() => onChangeTab('flowboard')}
-            className="w-10 h-10 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white flex items-center justify-center shadow-md dark:shadow-none transition-transform hover:scale-105 cursor-pointer relative group/brand"
-            aria-label="Flowtym RMS Accueil"
-          >
-            <TrendingUp className="w-5 h-5 text-white" />
-            <div className="absolute left-full ml-3.5 px-3 py-1.5 bg-slate-950 dark:bg-slate-800 text-white text-xs font-semibold rounded-lg shadow-xl border border-transparent dark:border-slate-700 whitespace-nowrap opacity-0 group-hover/brand:opacity-100 pointer-events-none transition-opacity duration-150 z-50">
-              Flowtym RMS
-            </div>
+        <div className={`flex h-[60px] shrink-0 items-center gap-2.5 ${labelled ? 'px-4' : 'justify-center'}`}>
+          <button type="button" onClick={() => onChangeTab('command')} aria-label="Flowtym RMS, accueil" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white transition-colors hover:bg-violet-700">
+            <TrendingUp className="h-5 w-5" />
           </button>
-
-          {/* Navigation Icons list with Tooltip on Hover */}
-          <nav className="flex flex-col items-center gap-1.5 w-full px-2" aria-label="Menu principal">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-
-              return (
-                <div key={item.id} className="relative group/nav w-full flex justify-center">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onChangeTab(item.id);
-                      if (onCloseMobile) onCloseMobile();
-                    }}
-                    aria-label={item.label}
-                    className={`w-11 h-11 flex items-center justify-center rounded-xl transition-all cursor-pointer relative ${
-                      isActive
-                        ? 'bg-violet-600 text-white shadow-sm ring-2 ring-violet-300 dark:ring-violet-500/40'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-violet-700 dark:hover:text-violet-300 hover:bg-violet-50/80 dark:hover:bg-violet-950/60'
-                    }`}
-                  >
-                    <Icon
-                      className={`w-5 h-5 transition-transform group-hover/nav:scale-110 ${
-                        isActive ? 'text-white' : ''
-                      }`}
-                    />
-
-                    {/* Notification dot */}
-                    {item.badge && (
-                      <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900" />
-                    )}
-                  </button>
-
-                  {/* Clean Dark Tooltip on hover */}
-                  <div className="absolute left-full ml-3 top-1/2 -translate-y-1/2 z-50 pointer-events-none opacity-0 invisible group-hover/nav:opacity-100 group-hover/nav:visible transition-all duration-150 whitespace-nowrap">
-                    <div className="bg-slate-950 dark:bg-slate-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-2xl border border-slate-800 dark:border-slate-700">
-                      {item.label}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </nav>
+          {labelled && <span className="text-sm font-bold tracking-tight text-slate-900 dark:text-white">FLOWTYM <span className="font-medium text-violet-700 dark:text-violet-300">RMS</span></span>}
         </div>
 
-        {/* Bottom Section: User Avatar & Logout */}
-        <div className="flex flex-col items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 w-full px-2">
-          {/* User Avatar Circle */}
-          <div className="relative group/user w-full flex justify-center">
-            <div
-              className="w-10 h-10 rounded-full bg-violet-100 dark:bg-violet-950 text-violet-800 dark:text-violet-200 font-bold text-xs flex items-center justify-center border border-violet-200 dark:border-violet-800 cursor-pointer shadow-2xs hover:bg-violet-200 dark:hover:bg-violet-900 transition-colors"
-              title={userName}
-            >
-              {userInitials}
+        <nav className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 pb-3" aria-label="Menu principal">
+          {NAV_GROUPS.map((group, i) => (
+            <div key={group.title} role="group" aria-label={group.title} className={i ? 'mt-3' : ''}>
+              {labelled
+                ? <p className="px-2.5 pb-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">{group.title}</p>
+                : i > 0 && <div className="mx-2 mb-2 h-px bg-slate-200 dark:bg-slate-800" />}
+              {group.items.map(({ id, label, icon: ItemIcon }) => {
+                const active = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => { onChangeTab(id); onCloseMobile?.(); }}
+                    aria-label={label}
+                    aria-current={active ? 'page' : undefined}
+                    title={labelled ? undefined : label}
+                    className={`flex h-9 w-full items-center gap-2.5 rounded-lg text-[13px] transition-colors ${labelled ? 'px-2.5' : 'justify-center'} ${
+                      active
+                        ? 'bg-violet-600 font-semibold text-white'
+                        : 'font-medium text-slate-600 hover:bg-violet-50 hover:text-violet-800 dark:text-slate-300 dark:hover:bg-violet-950/60 dark:hover:text-violet-200'
+                    }`}
+                  >
+                    <ItemIcon className="h-[18px] w-[18px] shrink-0" />
+                    <span className={labelled ? 'truncate' : 'sr-only'}>{label}</span>
+                  </button>
+                );
+              })}
             </div>
-            <div className="absolute left-full ml-3 top-1/2 -translate-y-1/2 z-50 pointer-events-none opacity-0 invisible group-hover/user:opacity-100 group-hover/user:visible transition-all duration-150 whitespace-nowrap">
-              <div className="bg-slate-950 dark:bg-slate-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-2xl border border-slate-800 dark:border-slate-700">
-                {userName} · Session active
-              </div>
-            </div>
-          </div>
+          ))}
+        </nav>
 
-          {/* Logout button */}
-          <div className="relative group/logout w-full flex justify-center">
-            <button
-              type="button"
-              onClick={onLogout}
-              className="w-10 h-10 rounded-xl text-slate-400 dark:text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center justify-center transition-colors cursor-pointer"
-              aria-label="Déconnexion"
-            >
-              <LogOut className="w-4 h-4" />
+        <div className={`flex shrink-0 items-center gap-1 border-t border-slate-100 p-2 dark:border-slate-800 ${labelled ? '' : 'flex-col'}`}>
+          <div title={userName} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-violet-200 bg-violet-100 text-[11px] font-bold text-violet-800 dark:border-violet-800 dark:bg-violet-950 dark:text-violet-200">{userInitials}</div>
+          <span className={labelled ? 'min-w-0 flex-1 truncate px-1 text-xs font-medium text-slate-600 dark:text-slate-300' : text}>{userName}</span>
+          {onModeChange && (
+            <button type="button" onClick={() => onModeChange(mode === 'full' ? 'compact' : 'full')} aria-label={mode === 'full' ? 'Réduire le menu' : 'Agrandir le menu'} className="hidden h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 lg:flex">
+              {mode === 'full' ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeftOpen className="h-4 w-4" />}
             </button>
-            <div className="absolute left-full ml-3 top-1/2 -translate-y-1/2 z-50 pointer-events-none opacity-0 invisible group-hover/logout:opacity-100 group-hover/logout:visible transition-all duration-150 whitespace-nowrap">
-              <div className="bg-slate-950 dark:bg-slate-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-2xl border border-slate-800 dark:border-slate-700">
-                Déconnexion
-              </div>
-            </div>
-          </div>
+          )}
+          <button type="button" onClick={onLogout} aria-label="Déconnexion" title="Déconnexion" className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-700 dark:text-slate-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-300">
+            <LogOut className="h-4 w-4" />
+          </button>
         </div>
       </aside>
     </>

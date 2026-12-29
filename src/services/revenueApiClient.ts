@@ -30,7 +30,10 @@ export async function revenueApiRequest<T>(
   if (!response.ok || !payload?.ok) {
     const details = Array.isArray(payload?.details) ? ` : ${payload.details.join(" ; ")}` : "";
     const message = (payload?.error || `Revenue API HTTP ${response.status}`) + details;
-    throw new Error(message);
+    const error = new Error(message) as Error & { status?: number; code?: string };
+    error.status = response.status;
+    if (typeof payload?.details?.code === "string") error.code = payload.details.code;
+    throw error;
   }
   return payload as T;
 }

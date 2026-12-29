@@ -7,30 +7,12 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  Search,
-  LayoutDashboard,
-  Calendar,
-  DollarSign,
-  AlertTriangle,
-  FileText,
-  FileSpreadsheet,
-  Maximize2,
-  Minimize2,
-  Sparkles,
-  Zap,
-  ArrowRight,
-  TrendingUp,
-  Sliders,
-  X,
-  Keyboard,
-  Clock,
-  Compass,
-  MapPin,
-  Radio,
-} from 'lucide-react';
-import { NavTab } from '../layout/Sidebar';
+import { Search, FileSpreadsheet, Maximize2, Minimize2, Zap, X, Keyboard, Compass, MapPin } from 'lucide-react';
+import { NAV_GROUPS, type NavTab } from '../layout/Sidebar';
 import { EventItem } from '../../types';
+
+/** Raccourcis réellement câblés dans useGlobalShortcuts.ts. */
+const SHORTCUTS: Partial<Record<NavTab, string>> = { flowboard: 'Ctrl+1', calendar: 'Ctrl+2', pricing: 'Ctrl+3', opportunities: 'Ctrl+4', reports: 'Ctrl+5', explorer: 'Ctrl+6', geo: 'Ctrl+7', market: 'Ctrl+8', connectivity: 'Ctrl+9', settings: 'Ctrl+0' };
 
 export interface CommandPaletteModalProps {
   isOpen: boolean;
@@ -81,129 +63,19 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
 
   // Actions catalogue
   const actions: PaletteAction[] = [
-    // 1. Navigation Modules
-    {
-      id: 'tab-flowboard',
+    // 1. Modules : la même liste que le menu, pour ne jamais proposer un écran qui n'existe plus.
+    ...NAV_GROUPS.flatMap((group) => group.items.map((item): PaletteAction => ({
+      id: `tab-${item.id}`,
       category: 'Modules RM',
-      title: 'Flowboard Exécutif RM',
-      subtitle: 'Tableau de bord synthétique, signaux marché et radar D3',
-      icon: LayoutDashboard,
-      shortcut: 'Ctrl+1',
-      run: () => {
-        onSelectTab('flowboard');
-        onClose();
-      },
-    },
-    {
-      id: 'tab-calendar',
-      category: 'Modules RM',
-      title: 'Calendrier Événementiel',
-      subtitle: 'Planning mensuel des événements & vacances scolaires',
-      icon: Calendar,
-      shortcut: 'Ctrl+2',
-      run: () => {
-        onSelectTab('calendar');
-        onClose();
-      },
-    },
-    {
-      id: 'tab-pricing',
-      category: 'Modules RM',
-      title: 'Pricing Intelligence & Recommandations',
-      subtitle: 'Tableau de pilotage tarifaire 21 colonnes, compset Lighthouse & D-EDGE',
-      icon: DollarSign,
-      shortcut: 'Ctrl+3',
-      run: () => {
-        onSelectTab('pricing');
-        onClose();
-      },
-      badge: 'Recommandé',
-    },
-    {
-      id: 'tab-lighthouse-veille',
-      category: 'Modules RM',
-      title: 'Veille Concurrentielle Lighthouse (5 onglets)',
-      subtitle: 'Demande marché, tarifs compset, évolutions J-1/J-3/J-7 et export XLSX',
-      icon: TrendingUp,
-      run: () => {
-        onSelectTab('pricing');
-        onClose();
-      },
-      badge: 'Lighthouse',
-    },
-    {
-      id: 'tab-opportunities',
-      category: 'Modules RM',
-      title: 'Opportunités & Centre de Décision RM',
-      subtitle: 'Détection des sous-tarifications, alertes bornes de sécurité et arbitrage',
-      icon: AlertTriangle,
-      shortcut: 'Ctrl+4',
-      run: () => {
-        onSelectTab('opportunities');
-        onClose();
-      },
-    },
-    {
-      id: 'tab-reports',
-      category: 'Modules RM',
-      title: 'Rapport Propriétaires & Automatisations',
-      subtitle: 'Rapport mensuel de gestion, comparatif prévisions par typologie, alertes Slack',
-      icon: FileText,
-      shortcut: 'Ctrl+5',
-      run: () => {
-        onSelectTab('reports');
-        onClose();
-      },
-      badge: 'Nouveau',
-    },
-    {
-      id: 'tab-explorer',
-      category: 'Modules RM',
-      title: 'Explorer les Événements',
-      subtitle: 'Recherche multi-critères et filtres géographiques',
-      icon: Compass,
-      shortcut: 'Ctrl+6',
-      run: () => {
-        onSelectTab('explorer');
-        onClose();
-      },
-    },
-    {
-      id: 'tab-geo',
-      category: 'Modules RM',
-      title: 'Veille Géographique',
-      subtitle: 'Cartographie des périmètres 10/30 km et lieux stratégiques',
-      icon: MapPin,
-      shortcut: 'Ctrl+7',
-      run: () => {
-        onSelectTab('geo');
-        onClose();
-      },
-    },
-    {
-      id: 'tab-market',
-      category: 'Modules RM',
-      title: 'Analyse du Marché & Tensions',
-      subtitle: 'Courbes de prix compset et calendrier de vacances multi-pays',
-      icon: TrendingUp,
-      shortcut: 'Ctrl+8',
-      run: () => {
-        onSelectTab('market');
-        onClose();
-      },
-    },
-    {
-      id: 'tab-connectivity',
-      category: 'Modules RM',
-      title: 'Connectivité PMS, CRS & API',
-      subtitle: 'Flux temps réel Lighthouse et D-EDGE CRS',
-      icon: Radio,
-      shortcut: 'Ctrl+9',
-      run: () => {
-        onSelectTab('connectivity');
-        onClose();
-      },
-    },
+      title: item.label,
+      subtitle: group.title,
+      icon: item.icon,
+      shortcut: SHORTCUTS[item.id],
+      run: () => { onSelectTab(item.id); onClose(); },
+    }))),
+    ...([['explorer', 'Explorer les événements', Compass], ['geo', 'Veille géographique', MapPin]] as const).map(([id, title, icon]): PaletteAction => ({
+      id: `tab-${id}`, category: 'Modules RM', title, subtitle: 'Marché', icon, shortcut: SHORTCUTS[id], run: () => { onSelectTab(id); onClose(); },
+    })),
 
     // 2. Quick Actions
     {
@@ -221,14 +93,14 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
     {
       id: 'act-export-excel',
       category: 'Actions Rapides',
-      title: 'Télécharger l’historique complet des prix & occupation (Excel)',
-      subtitle: 'Export universel .csv UTF-8 avec 24 colonnes pour travail hors ligne',
+      title: 'Télécharger l’historique des prix et de l’occupation (CSV)',
+      subtitle: 'Fichier CSV lisible dans Excel',
       icon: FileSpreadsheet,
       run: () => {
         onExportExcel();
         onClose();
       },
-      badge: 'Excel',
+      badge: 'CSV',
     },
     {
       id: 'act-shortcuts-help',
@@ -298,7 +170,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-2xl w-full overflow-hidden flex flex-col animate-in zoom-in-95 duration-150"
+        className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-2xl max-w-2xl w-full overflow-hidden flex flex-col animate-in zoom-in-95 duration-150"
       >
         {/* Search Header Input */}
         <div className="relative flex items-center px-4 py-3.5 border-b border-slate-200">

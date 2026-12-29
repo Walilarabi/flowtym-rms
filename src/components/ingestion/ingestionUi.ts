@@ -34,8 +34,8 @@ export function jobTransportLabel(jobType: string): string {
   return '—';
 }
 
-export function downloadText(fileName: string, content: string, mime = 'text/csv;charset=utf-8') {
-  const blob = new Blob([content], { type: mime });
+export function downloadText(fileName: string, content: string | Uint8Array, mime = 'text/csv;charset=utf-8') {
+  const blob = new Blob([content as BlobPart], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

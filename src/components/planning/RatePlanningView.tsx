@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Boxes, CalendarRange, ChevronLeft, ChevronRight, CircleAlert, Database, RefreshCw, Settings2, ShieldCheck } from 'lucide-react';
 import type { Hotel } from '../../types';
-import { useAuth } from '../../auth/AuthProvider';
+import { canManageHotel, useAuth } from '../../auth/AuthProvider';
 import { buildRateCells, summarizeCoverage } from '../../domain/ratePlanningGrid';
 import { loadPlanningWindow, PlanningSchemaMissingError, RATE_PLANNING_MIGRATION, type PlanningData } from '../../services/ratePlanningRepository';
 import { RatePlanningGrid } from './RatePlanningGrid';
 import { TariffConfigurationCenter } from './TariffConfigurationCenter';
 import { InventoryPlanningPanel } from './InventoryPlanningPanel';
-import { MANAGER_ROLES, addDaysIso, buttonSecondary, cardClass, datesBetween, formatDateLong, inputClass, todayIso } from './planningUi';
+import { addDaysIso, buttonSecondary, cardClass, datesBetween, formatDateLong, inputClass, todayIso } from './planningUi';
 
 type Section = 'planning' | 'config' | 'inventory';
 const HORIZONS = [7, 14, 30, 60] as const;
@@ -20,7 +20,7 @@ interface Props {
 
 export const RatePlanningView: React.FC<Props> = ({ hotel, onShowToast, onGoToImport }) => {
   const { supabase, user } = useAuth();
-  const canEdit = !!user && MANAGER_ROLES.includes(user.role);
+  const canEdit = canManageHotel(user, hotel.id);
   const currency = hotel.currency || 'EUR';
 
   const [section, setSection] = useState<Section>('planning');

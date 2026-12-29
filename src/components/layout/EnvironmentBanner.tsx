@@ -35,7 +35,7 @@ export function EnvironmentBanner() {
     <div
       role="note"
       className={`w-full px-4 py-1.5 text-center text-[11px] font-semibold leading-snug ${
-        target.isReal && !synthetic ? 'bg-red-600 text-white' : 'bg-amber-400 text-amber-950'
+        target.isReal && !synthetic ? 'bg-red-600 text-white' : 'bg-amber-400 dark:bg-amber-400 text-amber-950 dark:text-amber-950'
       }`}
     >
       {label} — pas la production
