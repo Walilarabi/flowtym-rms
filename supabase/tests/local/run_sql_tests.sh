@@ -33,3 +33,10 @@ echo "$out" | grep -q "MULTI_HOTEL_ISOLATION_OK"
 out=$(psql -v ON_ERROR_STOP=1 -q -At -d "${DB}" -f supabase/tests/reservation_engine_window.sql 2>&1)
 echo "$out"
 echo "$out" | grep -q "RESERVATION_ENGINE_WINDOW_OK"
+out=$(psql -v ON_ERROR_STOP=1 -q -At -d "${DB}" -f supabase/tests/legacy_tables_lockdown.sql 2>&1)
+echo "$out" | grep "LEGACY_LOCKDOWN_OK"
+# Modules : tout fichier déposé dans supabase/tests/modules est lancé et doit se terminer par une ligne *_OK.
+for f in supabase/tests/modules/*.sql; do
+  if ! out=$(psql -v ON_ERROR_STOP=1 -q -At -d "${DB}" -f "$f" 2>&1); then echo "$out"; echo "ÉCHEC : $f"; exit 1; fi
+  echo "$out" | grep -E "^[A-Z0-9_]+_OK$" || { echo "$out"; echo "ÉCHEC (pas de ligne _OK) : $f"; exit 1; }
+done

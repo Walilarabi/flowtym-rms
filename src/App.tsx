@@ -50,6 +50,7 @@ const RatePlanningView = React.lazy(() => import('./components/planning/RatePlan
 const RateIntelligenceView = React.lazy(() => import('./components/pricing/RateIntelligenceView').then((module) => ({ default: module.RateIntelligenceView })));
 const UserGuideView = React.lazy(() => import('./components/help/UserGuideView').then((module) => ({ default: module.UserGuideView })));
 const ReportsAndAutomationsHub = React.lazy(() => import('./components/reports/ReportsAndAutomationsHub').then((module) => ({ default: module.ReportsAndAutomationsHub })));
+import { MODULE_VIEWS, isModuleTab } from './modules/registry';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
 const CommandPaletteModal = React.lazy(() => import('./components/modals/CommandPaletteModal').then((module) => ({ default: module.CommandPaletteModal })));
 const KeyboardShortcutsModal = React.lazy(() => import('./components/modals/KeyboardShortcutsModal').then((module) => ({ default: module.KeyboardShortcutsModal })));
@@ -724,6 +725,8 @@ export default function App() {
         {/* Sidebar Navigation (Slim Icon-Rail) */}
         <React.Suspense fallback={null}><Sidebar
           activeTab={activeTab}
+          mode={sidebarMode}
+          onModeChange={handleSidebarModeChange}
           onChangeTab={(tab) => {
             setActiveTab(tab);
             setIsMobileMenuOpen(false);
@@ -738,11 +741,25 @@ export default function App() {
 
         {/* Dynamic Content Viewport */}
         <main
-          className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 min-w-0 transition-[margin] duration-200 ease-in-out lg:ml-16 w-full"
+          className={`flex-1 p-4 sm:p-6 lg:p-8 space-y-6 min-w-0 transition-[margin] duration-200 ease-in-out w-full ${sidebarMode === 'full' ? 'lg:ml-60' : sidebarMode === 'compact' ? 'lg:ml-16' : ''}`}
         >
           {eventDataLoading ? <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">Chargement des événements validés et de leurs preuves depuis Supabase…</div> : null}
           {eventDataError ? <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">Veille événementielle : {eventDataError}</div> : null}
           <React.Suspense fallback={<div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">Chargement du module…</div>}>
+          {isModuleTab(activeTab) && currentHotel && supabase && (() => {
+            const View = MODULE_VIEWS[activeTab];
+            return (
+              <View
+                key={`${activeTab}:${currentHotel.id}`}
+                supabase={supabase}
+                hotel={currentHotel}
+                hotels={hotels}
+                onSelectHotel={(id) => handleFilterChange({ selectedHotelId: id })}
+                onNavigate={setActiveTab}
+                showToast={showToast}
+              />
+            );
+          })()}
           {/* TAB: CALENDRIER & ÉVÉNEMENTS (VUE TABLEAU / CALENDRIER / VACANCES SCOLAIRES) */}
           {activeTab === 'calendar' && (
             <div className="space-y-6">

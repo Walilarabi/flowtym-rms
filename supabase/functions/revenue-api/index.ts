@@ -15,6 +15,7 @@ import { readAllPages, truncatedReadMessage } from "./_shared/pagedRead.ts";
 import { loadReservationWindow } from "./_shared/reservationWindow.ts";
 import { summarizeExpectedOnTheBooks } from "./_shared/expectedOnTheBooks.ts";
 import { adviseStayRestrictions } from "./_shared/restrictionAdvisor.ts";
+import { dispatchHotelModule, dispatchOrgModule } from "./_modules/registry.ts";
 import { supabaseIntegrationStore } from "./_shared/connectivity/supabaseIntegrationStore.ts";
 
 const cors = {
@@ -252,7 +253,7 @@ async function expectedOnTheBooksFor(supabase: any, hotelId: string, asOf: strin
   return { ...summary, restrictionAdvice: adviseStayRestrictions(own, { asOf }) };
 }
 
-async function handle(req: Request, supabase: any, userId: string): Promise<Response> {
+async function handle(req: Request, supabase: any, userId: string, aal: "aal1" | "aal2" = "aal1"): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (!["GET", "POST"].includes(req.method)) return fail("Method not allowed", 405);
 
@@ -290,12 +291,25 @@ async function handle(req: Request, supabase: any, userId: string): Promise<Resp
     return json(res.body, res.status);
   }
 
+  // Modules (docs/API_CONTRACTS.md) : un préfixe, un propriétaire. Aucun ne court-circuite la RLS.
+  const moduleBase = {
+    supabase, profile, aal, method: req.method as "GET" | "POST", searchParams: url.searchParams,
+    headers: req.headers, readJson: () => req.json(), now: () => new Date(),
+  };
+  if (path.startsWith("/org/")) {
+    const res = await dispatchOrgModule(path.slice(5), moduleBase);
+    return res ? json(res.body, res.status) : fail("Route inconnue", 404);
+  }
+
   const match = path.match(/^\/hotels\/([0-9a-f-]{36})(?:\/(.*))?$/i);
   if (!match) return fail("Route inconnue", 404);
   const hotelId = match[1];
   const actionPath = match[2] ?? "";
   const hotel = await getHotel(supabase, hotelId);
   if (!hotel) return fail("Hôtel introuvable ou accès refusé", 404);
+
+  const moduleResult = await dispatchHotelModule(actionPath, { ...moduleBase, hotel });
+  if (moduleResult) return json(moduleResult.body, moduleResult.status);
 
   if (req.method === "GET" && actionPath === "rates") {
     const range = dateRange(url);
@@ -1435,7 +1449,8 @@ Deno.serve(withSupabase({ auth: "user" }, async (req, ctx) => {
   try {
     const userId = ctx.userClaims?.id;
     if (!userId) return fail("Authentification requise", 401);
-    return await handle(req, ctx.supabase, userId);
+    const aal = (ctx.jwtClaims as { aal?: string } | undefined)?.aal === "aal2" ? "aal2" : "aal1";
+    return await handle(req, ctx.supabase, userId, aal);
   } catch (error) {
     console.error("[revenue-api]", error);
     return fail("Erreur interne du service Revenue Management", 500);

@@ -28,6 +28,7 @@
     "noEmit": true
   },
   "exclude": [
+    "scripts/dev/harness/supabase-server-shim.ts",
     "dist",
     "supabase/functions"
   ]
