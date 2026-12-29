@@ -63,7 +63,7 @@ const CellButton: React.FC<GridProps & { room: RoomType; date: string; dayNumber
 
 const HeadButton: React.FC<{ disabled: boolean; label: string; onClick: () => void; children: React.ReactNode }> = ({ disabled, label, onClick, children }) => disabled ? <>{children}</> :
   <button type="button" title={label} aria-label={label} onClick={onClick} className="-mx-1 rounded px-1 hover:text-violet-700 focus-visible:outline-2 focus-visible:outline-violet-500 dark:hover:text-violet-300">{children}</button>;
-const frame = 'overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800';
+const frame = 'relative overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800';
 const line = 'border-b border-r border-slate-200 p-0 last:border-r-0 dark:border-slate-800';
 
 export const MonthGrid: React.FC<GridProps> = (p) => {

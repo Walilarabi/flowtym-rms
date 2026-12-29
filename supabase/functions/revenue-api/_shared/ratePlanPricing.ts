@@ -165,6 +165,8 @@ export function checkRatePlans(input: CheckInput): PlanIssue[] {
   const type = (id: string) => input.settings.get(id)?.planType ?? "other";
   const known = new Set(input.commissions.map((c) => c.code));
   if (!active.some((r) => r.planNature === "reference")) issues.push({ severity: "warning", planId: null, message: "Aucun plan de référence : désignez le BAR." });
+  const untyped = active.filter((r) => type(r.ratePlanId) === "other").map((r) => r.code);
+  if (untyped.length) issues.push({ severity: "warning", planId: null, message: `Type non précisé pour ${untyped.join(", ")} : l'écart flexible / non remboursable n'est pas contrôlé pour ces plans.` });
   for (const r of active) {
     const s = input.settings.get(r.ratePlanId) ?? DEFAULT_SETTINGS, warn = (message: string) => issues.push({ severity: "warning", planId: r.ratePlanId, message });
     if (!cyclic) { const c = derivationChain(r.ratePlanId, input.rules); if (!c.ok) issues.push({ severity: "error", planId: r.ratePlanId, message: c.reason }); }

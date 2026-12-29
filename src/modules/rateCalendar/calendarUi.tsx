@@ -35,6 +35,7 @@ export const shiftAnchor = (view: CalendarView, anchor: string, dir: 1 | -1) =>
   view === 'day' ? addDaysIso(anchor, dir) : view === 'week' ? addDaysIso(anchor, 7 * dir) : addMonths(anchor, view === 'month' ? dir : 12 * dir);
 export const datesOf = (from: string, to: string) => { const out: string[] = []; for (let d = from; d <= to; d = addDaysIso(d, 1)) out.push(d); return out; };
 export const shortDate = (iso: string) => iso.split('-').reverse().join('/');
+export const span = (from: string, to: string) => from === to ? shortDate(from) : `${shortDate(from)} au ${shortDate(to)}`;
 export const pct = (v: number | null | undefined, digits = 0) => v === null || v === undefined ? '—' : `${v.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })} %`;
 export const signed = (v: number | null | undefined, digits = 0) => v === null || v === undefined ? '—' : `${v > 0 ? '+' : ''}${v.toLocaleString('fr-FR', { maximumFractionDigits: digits })}`;
 export const money = (v: number | null | undefined, currency: string) => formatMoney(v, currency);

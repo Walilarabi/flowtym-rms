@@ -4,7 +4,7 @@ import { buttonClass } from '../../components/ui/primitives';
 import { addDaysIso } from '../../components/planning/planningUi';
 import { hotelPost } from '../api';
 import type { CalendarData, Target } from './types';
-import { Alert, Check, Drawer, errorText, Field, field, muted, shortDate } from './calendarUi';
+import { Alert, Check, Drawer, errorText, Field, field, muted, span } from './calendarUi';
 
 /** Nuits consécutives d'une même typologie : un seul verrou. */
 export function lockRanges(targets: Target[]): Array<{ roomTypeId: string; stayFrom: string; stayTo: string }> {
@@ -35,7 +35,7 @@ export default function LockDrawer({ supabase, hotelId, data, targets, onClose, 
       <Field label="Motif (obligatoire)"><input autoFocus className={field} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
       <Field label="Dernier jour de validité du verrou (facultatif)" hint="Sans date, le verrou reste actif jusqu'à sa levée."><input type="date" min={data.today} className={field} value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} /></Field>
       {plan && <Check checked={onlyPlan} onChange={setOnlyPlan}>Verrouiller seulement le plan {plan.code} (sinon tous les plans)</Check>}
-      <ul className={muted}>{ranges.slice(0, 20).map((r) => <li key={r.roomTypeId + r.stayFrom}>{code.get(r.roomTypeId)} : {r.stayFrom === r.stayTo ? shortDate(r.stayFrom) : `${shortDate(r.stayFrom)} au ${shortDate(r.stayTo)}`}</li>)}{ranges.length > 20 && <li>et {ranges.length - 20} autres périodes</li>}</ul>
+      <ul className={muted}>{ranges.slice(0, 20).map((r) => <li key={r.roomTypeId + r.stayFrom}>{code.get(r.roomTypeId)} : {span(r.stayFrom, r.stayTo)}</li>)}{ranges.length > 20 && <li>et {ranges.length - 20} autres périodes</li>}</ul>
     </Drawer>
   );
 }

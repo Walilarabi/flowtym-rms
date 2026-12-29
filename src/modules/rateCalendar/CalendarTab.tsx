@@ -70,16 +70,14 @@ export default function CalendarTab({ supabase, hotel, showToast }: ModuleViewPr
         {view !== 'day' && <label className="w-44"><span className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">Couleur des cases</span><select className={field} value={mode} onChange={(e) => setMode(e.target.value as HeatMode)}>{Object.entries(HEAT_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>}
       </div>
 
-      <Panel title={<span className="first-letter:uppercase inline-block">{period.label}</span>} subtitle={plan ? `${plan.code} · ${plan.formula}` : undefined} bodyClassName="space-y-3 p-4" actions={canEdit && <span className="flex flex-wrap justify-end gap-2">
-        <button type="button" className={buttonClass.secondary} onClick={() => setOpen({ kind: 'limits' })}><SlidersHorizontal size={15} /> Bornes</button>
-        <button type="button" className={buttonClass.primary} onClick={() => setOpen({ kind: 'edit', scope: { kind: 'range', from: period.from < today ? today : period.from, to: period.to < today ? addDaysIso(today, 6) : period.to, roomTypeIds: current ? [current.id] : [] } })}><Pencil size={15} /> Modifier une période</button></span>}>
+      <Panel title={<span className="first-letter:uppercase inline-block">{period.label}</span>} subtitle={plan ? `${plan.code} · ${plan.formula}` : undefined} bodyClassName="space-y-3 p-4">
         {calendar.error ? <Alert>{calendar.error} <button type="button" className={buttonClass.link} onClick={calendar.reload}>Réessayer</button></Alert>
           : !data ? <div aria-busy="true" aria-label="Chargement du calendrier" className="space-y-2">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-24" />)}</div>
           : !rooms.length ? <EmptyState title="Aucune typologie active" description="Créez les typologies dans la configuration tarifaire de l'hôtel : le calendrier s'affichera ensuite." />
           : !data.ratePlanId ? <EmptyState title="Aucun plan tarifaire actif" description="Créez un premier plan dans l'onglet Plans tarifaires." />
           : <>
-            {canEdit && view !== 'year' && (
-              <div className="flex min-h-9 flex-wrap items-center gap-2" aria-live="polite">
+            {canEdit && <div className="flex flex-wrap items-center justify-between gap-2">
+              {view === 'year' ? <span className={muted}>Souligné : événement validé ou jour férié. Cliquez un mois pour l'ouvrir.</span> : <div className="flex min-h-9 flex-wrap items-center gap-2" aria-live="polite">
                 {selected.size ? <>
                   <span className="text-sm font-medium tabular-nums">{selected.size} nuit{selected.size > 1 ? 's' : ''} sélectionnée{selected.size > 1 ? 's' : ''}</span>
                   <button type="button" className={buttonClass.primary} onClick={() => setOpen({ kind: 'edit', scope: { kind: 'cells', cells: targets } })}><Pencil size={15} /> Modifier</button>
@@ -90,7 +88,11 @@ export default function CalendarTab({ supabase, hotel, showToast }: ModuleViewPr
                   <button type="button" aria-pressed={selecting} className={buttonClass.secondary} onClick={() => setSelecting(!selecting)}>{selecting ? 'Terminer la sélection' : 'Sélectionner des nuits'}</button>
                   <span className={muted}>{selecting ? 'Touchez chaque nuit à modifier.' : 'Clic : détail. Ctrl + clic : sélectionner. Maj + clic : étendre.'}</span></>}
                 {selected.size > 0 && selecting && <button type="button" className={buttonClass.link} onClick={() => setSelecting(false)}>Terminer la sélection</button>}
-              </div>)}
+              </div>}
+              <div className="flex flex-wrap gap-2">
+        <button type="button" className={buttonClass.secondary} onClick={() => setOpen({ kind: 'limits' })}><SlidersHorizontal size={15} /> Bornes</button>
+        <button type="button" className={buttonClass.primary} onClick={() => setOpen({ kind: 'edit', scope: { kind: 'range', from: period.from < today ? today : period.from, to: period.to < today ? addDaysIso(today, 6) : period.to, roomTypeIds: current ? [current.id] : [] } })}><Pencil size={15} /> Modifier une période</button></div>
+            </div>}
             {compsetNote && <Alert tone="info">{compsetNote}</Alert>}
             {view === 'day' ? <DayTable {...grid} /> : view === 'week' ? <WeekGrid {...grid} /> : view === 'month' ? <MonthGrid {...grid} /> : <YearHeatmap {...grid} onMonth={(d) => { setAnchor(d); setView('month'); }} />}
             {view !== 'day' && <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5"><span className="text-xs font-medium text-slate-700 dark:text-slate-200">{HEAT_LABELS[mode]}</span>{scale.legend.map((l) => <span key={l.label} className={cx('flex items-center gap-1.5 tabular-nums', muted)}><span aria-hidden className={cx('h-3 w-5 rounded-sm border border-slate-300 dark:border-slate-600', l.cls)} />{l.label}</span>)}</div>}
