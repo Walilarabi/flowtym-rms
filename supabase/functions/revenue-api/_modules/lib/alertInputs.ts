@@ -3,7 +3,8 @@ import { DEFAULT_THRESHOLDS, monthLandings, type AlertInput, type AlertThreshold
 import { calculateMedian } from "../../_shared/kpi.ts";
 import { shiftDate } from "../../_shared/demandForecast.ts";
 import { currentBudgetTargets, currentStates } from "../../_shared/importedData.ts";
-import { loadReservationWindow } from "../../_shared/reservationWindow.ts";
+import { loadDemandWindow } from "../../_shared/demandWindow.ts";
+import { configuredReservationSource } from "./nightly.ts";
 import { hotelToday, type HotelContext } from "../types.ts";
 import { loadDemandForecast, loadNightlyPosition, type NightlyPosition, type NightPosition } from "./nightly.ts";
 import { LoadError, readRows } from "./operations.ts";
@@ -78,7 +79,7 @@ export async function loadAlertInput(ctx: Ctx, thresholds: AlertThresholds = DEF
       .gte("stay_date", today).lte("stay_date", horizon).order("stay_date").order("id")),
     readRows("Journal des imports", () => supabase.from("data_ingestion_jobs").select("id,source_system,job_type,status,error_summary,created_at").eq("hotel_id", hotel.id)
       .in("status", ["completed", "partial", "failed"]).gte("created_at", since(24 * 14)).order("created_at", { ascending: false }).order("id"), 5000),
-    loadReservationWindow(supabase, hotel.id, { startDate: shiftDate(today, -70), endDate: shiftDate(today, 365), asOf, sinceIso: null }),
+    configuredReservationSource(ctx).then((ref) => loadDemandWindow(supabase, hotel, { startDate: shiftDate(today, -70), endDate: shiftDate(today, 365), asOf, sinceIso: null }, ref)),
   ]);
   const typeName = new Map(types.map((t) => [t.id, t.name])), planName = new Map(plans.map((p) => [p.id, p.code])), planRule = new Map(rules.map((r) => [r.rate_plan_id, r]));
   const reference = { type: types.find((t) => norm(t.code) === norm(settings.roomTypeCode)), plan: plans.find((p) => norm(p.code) === norm(settings.planCode)) };

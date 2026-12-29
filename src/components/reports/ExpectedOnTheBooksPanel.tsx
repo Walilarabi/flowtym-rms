@@ -18,7 +18,7 @@ export const ExpectedOnTheBooksPanel: React.FC<{ block: Block; roomCount: number
     <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
       <h2 className="text-base font-bold text-slate-900 dark:text-white">Carnet brut et carnet attendu</h2>
       <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-        Le carnet attendu pondère chaque réservation active par la probabilité qu’elle aille jusqu’à l’arrivée, mesurée sur les annulations déjà observées, par canal et par délai avant l’arrivée. C’est une estimation, pas une occupation ; le carnet brut reste la donnée.
+        Le carnet attendu pondère chaque réservation active par la probabilité qu’elle aille jusqu’à l’arrivée, mesurée sur les annulations récentes de réservations comparables (conditions du tarif, canal, durée, délai avant l’arrivée). C’est une estimation, pas une occupation ; le carnet brut reste la donnée.
       </p>
       {body}
     </div>
@@ -48,6 +48,20 @@ export const ExpectedOnTheBooksPanel: React.FC<{ block: Block; roomCount: number
         <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><p className="text-xs text-slate-500">Nuitées attendues</p><p className="text-lg font-bold tabular-nums">{fmt1(expected)}</p></div>
         <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><p className="text-xs text-slate-500">Dont nuitées en plafond</p><p className="text-lg font-bold tabular-nums">{fmt1(ceiling)}</p><p className="text-[11px] text-slate-500">tranche de délai sans estimation : rien n’y est retiré</p></div>
       </div>
+
+      {block.unreliable && block.unreliable.judgedBookings > 0 && (
+        <div className="rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-700">
+          <h3 className="font-bold text-slate-900 dark:text-white">Taux d’annulation, arrivées des {block.unreliable.windowDays} derniers jours</h3>
+          <p className="mt-1 tabular-nums">
+            Hors profils non fiables : <strong>{block.unreliable.cancellationRateExcludingPct === null ? 'non mesurable' : `${fmt1(block.unreliable.cancellationRateExcludingPct)} %`}</strong>
+            {' '}· toutes réservations : {block.unreliable.cancellationRatePct === null ? 'non mesurable' : `${fmt1(block.unreliable.cancellationRatePct)} %`}
+          </p>
+          <p className="mt-1 text-slate-500 dark:text-slate-400">
+            {block.unreliable.excludedBookings} réservation(s) écartée(s) sur {block.unreliable.judgedBookings}, dont {block.unreliable.excludedHonoured} finalement honorée(s). Critère : conditions du tarif, canal et durée dont le taux d’annulation dépasse {Math.round(block.unreliable.threshold * 100)} % de façon sûre ; jamais la nationalité ni le nom.
+            {!block.unreliable.rateConditionsKnown && ' Plan tarifaire absent des données : tarifs remboursables et non remboursables sont confondus.'}
+          </p>
+        </div>
+      )}
 
       <div className="overflow-x-auto">
         <table className="w-full min-w-[520px] text-left text-xs tabular-nums">

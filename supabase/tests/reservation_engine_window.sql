@@ -57,6 +57,8 @@ begin
   if (w->'counts'->>'observations_scanned')::int <> 9 then raise exception 'observations attendu 9, obtenu %', w->'counts'->>'observations_scanned'; end if;
   if jsonb_array_length(w->'changes') <> 5 then raise exception 'changements attendu 5, obtenu %', jsonb_array_length(w->'changes'); end if;
   if jsonb_array_length(w->'baseline') <> 0 then raise exception 'baseline attendue vide sans since'; end if;
+  -- 20261229190000 : le plan tarifaire est transmis (conditions remboursables ou non).
+  if not (w->'changes'->0 ? 'rate_plan_label') then raise exception 'rate_plan_label absent de la fenêtre'; end if;
   -- R2 déplacée hors période : son observation de juin est bien transmise (sinon fantôme en février).
   select count(*) into n from jsonb_array_elements(w->'changes') c where c->>'reservation_key' = 'R2' and c->>'arrival_date' = '2027-06-15';
   if n <> 1 then raise exception 'déplacement hors période de R2 absent'; end if;

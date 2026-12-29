@@ -145,3 +145,63 @@ test("résumé : source de référence si configurée, sinon source la plus four
   assert.equal(ref.result!.nights.find((n) => n.stayDate === "2027-03-12")!.rawRoomsOtb, 1);
   assert.equal(summarizeExpectedOnTheBooks(rows, { asOf: AS_OF, startDate: "2027-03-01", endDate: "2027-03-05", referenceSource: null }).status, "no_future_nights");
 });
+
+// --- v2 : profils et filtre unique ---------------------------------------------------------
+const withRate = (r: ExpectedBookingRow, rate_plan_label: string | null): ExpectedBookingRow => ({ ...r, rate_plan_label });
+/** Grossiste en flexible, 7 nuits : 38 annulées sur 40 à J-3 ; même canal en non remboursable : 0 sur 40. */
+function profileHistory(): ExpectedBookingRow[] {
+  const rows: ExpectedBookingRow[] = [];
+  for (let i = 0; i < 40; i++) {
+    const arrival = addDays("2027-02-20", i % 15);
+    rows.push(withRate(booking("Grossiste A", arrival, { bookedDaysBefore: 20, nights: 7, cancelDaysBefore: i < 38 ? 3.5 : undefined }), "TO-RO-FLEX"));
+    rows.push(withRate(booking("Grossiste A", arrival, { bookedDaysBefore: 20, nights: 7 }), "TO-RO-NANR"));
+    rows.push(withRate(booking("Site direct", arrival, { bookedDaysBefore: 20, nights: 7, cancelDaysBefore: i < 8 ? 10 : undefined }), "WEB-FLEX"));
+  }
+  return rows;
+}
+
+test("conditions tarifaires : libellés non remboursables reconnus, absence de libellé = inconnu", async () => {
+  const { rateConditionsOf } = await import("../../supabase/functions/revenue-api/_shared/expectedOnTheBooks");
+  for (const l of ["OTA-RO-NANR", "OTA-BB-NANR-2P", "BAR_NRF", "Non remboursable", "Non-Refundable"]) assert.equal(rateConditionsOf(l), "non_refundable", l);
+  for (const l of ["OTA-RO-FLEX", "PENROSE", "BAR"]) assert.equal(rateConditionsOf(l), "refundable", l);
+  assert.equal(rateConditionsOf(" "), "unknown");
+  assert.equal(rateConditionsOf(null), "unknown");
+});
+
+test("filtre : le profil annulé en masse est écarté, annulé ou non ; le même canal non remboursable et le direct sont gardés", async () => {
+  const { unreliableBookingFilter } = await import("../../supabase/functions/revenue-api/_shared/expectedOnTheBooks");
+  const f = unreliableBookingFilter(profileHistory(), { asOf: AS_OF });
+  const next = (channel: string, rate: string, nights = 7) => withRate(booking(channel, "2027-04-01", { bookedDaysBefore: 40, nights }), rate);
+  assert.equal(f.isUnreliable(next("Grossiste A", "TO-RO-FLEX")), true); // encore active : écartée quand même
+  assert.equal(f.isUnreliable(next("Grossiste A", "TO-RO-NANR")), false);
+  assert.equal(f.isUnreliable(next("Site direct", "WEB-FLEX")), false);
+  assert.equal(f.isUnreliable(next("Canal jamais vu", "X-FLEX", 2)), false); // rien de mesuré : gardée
+  assert.equal(f.summary.excludedBookings, 40);
+  assert.equal(f.summary.excludedHonoured, 2);
+  assert.equal(f.summary.cancellationRatePct, 38.3); // 46 / 120
+  assert.equal(f.summary.cancellationRateExcludingPct, 10); // 8 / 80
+});
+
+test("filtre et modèle : une annulation postérieure à la date de calcul n'est jamais lue", async () => {
+  const { unreliableBookingFilter, estimateProfileSurvival } = await import("../../supabase/functions/revenue-api/_shared/expectedOnTheBooks");
+  const rows = profileHistory(), asOf = "2027-02-22T00:00:00Z";
+  const blind = rows.filter((r) => Date.parse(r.booked_at!) <= Date.parse(asOf))
+    .map((r) => (r.cancelled_at && Date.parse(r.cancelled_at) > Date.parse(asOf) ? { ...r, status: "confirmed", cancelled_at: null } : r));
+  assert.deepEqual(unreliableBookingFilter(rows, { asOf }).summary, unreliableBookingFilter(blind, { asOf }).summary);
+  const a = estimateProfileSurvival(rows, { asOf }), b = estimateProfileSurvival(blind, { asOf });
+  for (const r of rows) assert.deepEqual(a.probability(r), b.probability(r));
+});
+
+test("modèle v2 : survie par conditions, attendu ≤ brut, réservation arrivée = certitude, sans données rien n'est retiré", async () => {
+  const { estimateProfileSurvival } = await import("../../supabase/functions/revenue-api/_shared/expectedOnTheBooks");
+  const m = estimateProfileSurvival(profileHistory(), { asOf: AS_OF });
+  const p = (rate: string) => m.probability(withRate(booking("Grossiste A", "2027-03-16", { bookedDaysBefore: 20, nights: 7 }), rate)).probability;
+  assert.ok(p("TO-RO-FLEX") < 0.2, String(p("TO-RO-FLEX")));
+  assert.ok(p("TO-RO-NANR") > 0.7, String(p("TO-RO-NANR")));
+  assert.equal(m.probability(booking("Grossiste A", "2027-03-01", { bookedDaysBefore: 9 })).probability, 1);
+  const empty = estimateProfileSurvival([], { asOf: AS_OF }).probability(booking("X", "2027-03-20", { bookedDaysBefore: 20 }));
+  assert.deepEqual(empty, { probability: 1, crossesUnknown: true });
+  const r = computeExpectedOnTheBooks([...profileHistory(), withRate(booking("Grossiste A", "2027-03-16", { bookedDaysBefore: 20, nights: 7 }), "TO-RO-FLEX")], { asOf: AS_OF, startDate: "2027-03-10", endDate: "2027-03-25", model: "profile" });
+  assert.equal(r.method, "profile_hazard_recent_window_v2");
+  for (const n of r.nights) assert.ok(n.expectedRoomsOtb <= n.rawRoomsOtb);
+});

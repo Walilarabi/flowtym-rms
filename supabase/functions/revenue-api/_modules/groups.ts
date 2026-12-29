@@ -119,8 +119,10 @@ async function computeAnalysis(ctx: HotelContext, input: GroupInputs, selfId: st
     for (const x of g.blocks) { target.set(x.date, (target.get(x.date) ?? 0) + Number(x.rooms)); if (x.date >= input.arrival && x.date < input.departure) otherNames.add(g.name); }
   }
   const position = new Map(forecast.position.nights.map((x) => [x.date, x]));
+  // Inventaire : une réservation écartée de la demande occupe toujours sa chambre.
+  const physicalRooms = (n: { rooms: number | null; heldRooms: number } | undefined) => !n || n.rooms === null ? null : n.rooms + n.heldRooms;
   const context: GroupNightContext[] = forecast.value.nights.map((f) => ({
-    date: f.date, capacity: position.get(f.date)?.capacity ?? null, booked: position.get(f.date)?.rooms ?? null, forecast: f,
+    date: f.date, capacity: position.get(f.date)?.capacity ?? null, booked: physicalRooms(position.get(f.date)), forecast: f,
     otherConfirmed: confirmed.get(f.date) ?? 0, otherOptions: optional.get(f.date) ?? 0,
   }));
   const full: GroupInputs = { ...input, transientDistributionPct: dist.pct };

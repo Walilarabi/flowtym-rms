@@ -155,6 +155,14 @@ sans valeur exploitable. Aucune référence de réservation, aucun canal, aucun 
 « Libres » vaut 45 − chambres typées occupées sur les 28 nuits : une chambre du parc n'apparaît
 pas comme ligne (non expliqué).
 
+**Correction du 29/12/2026.** Le planning imprime 45 chambres réelles (0101 à 0708) et 45 lignes fictives
+(0001 à 0045). Le type n'est imprimé que si la ligne porte une occupation sur la période : la « 45e chambre
+manquante » était simplement vide sur les 28 nuits, ni bloquée ni absente. Base 45 confirmée.
+Règle de l'exploitant : TO = (45 − Libres) ÷ 45 ; une chambre bloquée durablement sort du dénominateur.
+Lignes fictives (« FICT ») : toujours ignorées, consigne de l'exploitant du 29/12/2026 ; ce sont des
+réservations douteuses que l'exploitant y descend lui-même après saisie : un tri volontaire, donc un signal fiable. Cela répond à la question laissée ouverte plus bas.
+« TRAVAUX » est compté comme occupé par Topsys : à retirer des chambres occupées et du dénominateur.
+
 **Lecture.** Faite hors produit, en local, par les coordonnées des caractères du PDF (colonnes
 de dates à pas constant). Contrôle interne : chambres typées occupées = 45 − « Libres » sur les
 **28 nuits sur 28**. Agrégats seulement.
@@ -199,3 +207,7 @@ La lecture ci-dessus est un contrôle ponctuel, pas un parseur. À demander en E
 la liste des réservations Topsys (référence, référence canal, canal, dates, chambres, statut,
 montant, sans nom) et l'état d'occupation journalier.
 
+**Suites du 29/12/2026.** Rapprochement strict (chambre, dates et nom, en local) du planning du 11/12 avec le sort
+des réservations D-EDGE, arrivées du 12 au 28/12 : absentes du planning 300 annulées sur 304 ; lignes fictives
+23 sur 23 ; vraies chambres 33 sur 75, dont 16 sur 17 pour les profils suspects et 17 sur 58 pour les autres.
+L'exploitant demande d'ignorer aussi les suspectes en vraie chambre. Règles du produit : `docs/BOOKING_SCREENING.md`.
