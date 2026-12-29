@@ -80,7 +80,7 @@ function AdminBody({ me, supabase, currentHotelId, visibleHotels, onNavigate, on
           >{t.label}</button>
         ))}
       </div>
-      <div role="tabpanel" id="admin-panel" aria-labelledby={`admin-tab-${tab}`} key={`${tab}:${organizationId}`} className="space-y-5">
+      <div role="tabpanel" id="admin-panel" aria-labelledby={`admin-tab-${tab}`} key={`${tab}:${organizationId}`} className="space-y-5 text-slate-900 dark:text-slate-100">
         {needsOrg && orgHotels.error ? <Panel><Load state={orgHotels}>{() => null}</Load></Panel>
           : needsOrg && (!orgHotels.data || (me.isPlatformAdmin && !orgs.data)) ? <Panel><Load state={orgs.error ? orgs : { ...orgHotels, data: null }}>{() => null}</Load></Panel>
           : <>

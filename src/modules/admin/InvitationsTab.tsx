@@ -68,7 +68,7 @@ export const InvitationsTab: React.FC<TabProps> = ({ supabase, organizationId, h
       <Panel title="Invitations" bodyClassName="">
         {revoke.error && <div className="p-4"><Notice tone="error">{revoke.error}</Notice></div>}
         <Load state={list}>{({ invitations }) => invitations.length === 0 ? <EmptyState title="Aucune invitation" /> : (
-          <div className="overflow-x-auto"><table className="w-full min-w-[760px]">
+          <div className="relative overflow-x-auto"><table className="w-full min-w-[760px]">
             <thead className="border-b border-slate-100 dark:border-slate-800"><tr>{['Adresse', 'Rôle', 'Hôtels', 'État', 'Expire le', 'Créée par'].map((h) => <th key={h} scope="col" className={thClass}>{h}</th>)}<th scope="col" className={thClass}><span className="sr-only">Action</span></th></tr></thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">{invitations.map((i) => (
               <tr key={i.id}><td className={tdClass}>{i.email}</td><td className={tdClass}>{ORG_ROLES[i.org_role]?.label ?? i.org_role}</td>

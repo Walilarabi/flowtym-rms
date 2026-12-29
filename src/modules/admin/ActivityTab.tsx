@@ -15,16 +15,19 @@ const ACTIONS: Record<string, string> = {
   subscription_changed: 'Offre modifiée', privacy_export: 'Export des données', privacy_deletion_requested: 'Suppression demandée', privacy_deletion_cancelled: 'Demande de suppression annulée', privacy_deletion_closed: 'Demande de suppression clôturée',
   hotel_profile_updated: 'Fiche hôtel modifiée', onboarding_room_types: 'Typologies saisies', onboarding_rate_plans: 'Plans tarifaires saisis', onboarding_competitors: 'Concurrents saisis',
 };
-const FIELDS: Record<string, string> = { role: 'rôle', active: 'actif', name: 'nom', rate: 'tarif', status: 'statut', plan_code: 'offre', recordsWritten: 'lignes', room_count: 'chambres', city: 'ville', country: 'pays', timezone: 'fuseau', currency: 'devise', hotels: 'hôtels', days: 'jours', expiresAt: 'expiration', trialDays: 'jours d’essai' };
+const FIELDS: Record<string, string> = { role: 'rôle', active: 'actif', name: 'nom', rate: 'tarif', status: 'statut', rate_floor: 'plancher', rate_ceiling: 'plafond', max_rate_change_pct: 'variation max. (%)', address: 'adresse', stars: 'étoiles', group_name: 'groupe', segment: 'segment', plan_code: 'offre', recordsWritten: 'lignes', room_count: 'chambres', city: 'ville', country: 'pays', timezone: 'fuseau', currency: 'devise', hotels: 'hôtels', days: 'jours', expiresAt: 'expiration', trialDays: 'jours d’essai' };
 const HIDDEN = new Set(['organization_id', 'requestId', 'slug', 'version', 'created_at', 'updated_at', 'userId', 'invitationId', 'hotelId']);
 const EMPTY: Filters = { source: '', hotelId: '', actorId: '', action: '', from: '', to: '' };
 
-const show = (v: unknown): string => v === null || v === undefined ? 'vide' : typeof v === 'boolean' ? (v ? 'oui' : 'non') : typeof v === 'object' ? (Array.isArray(v) ? `${v.length}` : 'modifié')
-  : typeof v === 'string' ? ORG_ROLES[v]?.label ?? HOTEL_ROLES[v] ?? (/^\d{4}-\d\d-\d\dT/.test(v) ? formatDateTime(v) : v) : String(v);
+const VALUES: Record<string, string> = { completed: 'terminé', partial: 'partiel', failed: 'échec', processing: 'en cours', trialing: 'essai', active: 'active', suspended: 'suspendue', cancelled: 'résiliée' };
+const actionLabel = (a: string) => ACTIONS[a] ?? a.replace(/^file_import:/, 'Import de fichier : ').replace(/_/g, ' ');
+const show = (v: unknown, perHotel: boolean): string => v === null || v === undefined ? 'vide' : typeof v === 'boolean' ? (v ? 'oui' : 'non') : typeof v === 'object' ? (Array.isArray(v) ? `${v.length}` : 'modifié')
+  : typeof v === 'string' ? VALUES[v] ?? (perHotel ? HOTEL_ROLES[v] : ORG_ROLES[v]?.label) ?? (/^\d{4}-\d\d-\d\dT/.test(v) ? formatDateTime(v) : v) : String(v);
 function describe(e: Entry): string {
+  const perHotel = e.action.startsWith('hotel_access');
   const before = e.before ?? {}, after = e.after ?? {};
   return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((k) => !HIDDEN.has(k) && JSON.stringify(before[k]) !== JSON.stringify(after[k]))
-    .map((k) => `${FIELDS[k] ?? k.replace(/_/g, ' ')} : ${k in before ? `${show(before[k])} → ` : ''}${k in after ? show(after[k]) : 'retiré'}`).join(', ');
+    .map((k) => `${FIELDS[k] ?? k.replace(/_/g, ' ')} : ${k in before ? `${show(before[k], perHotel)} → ` : ''}${k in after ? show(after[k], perHotel) : 'retiré'}`).join(', ');
 }
 /** Jour local inclus : la fin est le début du lendemain. */
 const dayStart = (d: string, add = 0) => { if (!d) return ''; const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + add); return x.toISOString(); };
@@ -50,11 +53,11 @@ export const ActivityTab: React.FC<TabProps> = ({ supabase, organizationId, hote
       <Load state={page}>{(data) => (
         <>
           {data.entries.length === 0 ? <EmptyState title="Aucune activité" description="Aucune ligne ne correspond à ces filtres." action={<button type="button" className={buttonClass.secondary} onClick={() => { setDraft(EMPTY); setQuery({ ...EMPTY, offset: 0 }); }}>Effacer les filtres</button>} /> : (
-            <div className="overflow-x-auto"><table className="w-full min-w-[820px]">
+            <div className="relative overflow-x-auto"><table className="w-full min-w-[820px]">
               <thead className="border-b border-slate-100 dark:border-slate-800"><tr>{['Date', 'Personne', 'Action', 'Hôtel', 'Détail'].map((h) => <th key={h} scope="col" className={thClass}>{h}</th>)}</tr></thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">{data.entries.map((e) => (
                 <tr key={e.id}><td className={`${tdClass} whitespace-nowrap tabular-nums`}>{formatDateTime(e.at)}</td><td className={tdClass}>{e.actor ?? 'Système'}</td>
-                  <td className={tdClass}><span className="font-semibold">{ACTIONS[e.action] ?? e.action.replace(/_/g, ' ')}</span><span className="block text-xs text-slate-500 dark:text-slate-400">{SOURCES.find(([k]) => k === e.source)?.[1]}</span></td>
+                  <td className={tdClass}><span className="font-semibold">{actionLabel(e.action)}</span><span className="block text-xs text-slate-500 dark:text-slate-400">{SOURCES.find(([k]) => k === e.source)?.[1]}</span></td>
                   <td className={tdClass}>{hotelName(e.hotelId)}</td><td className={`${tdClass} max-w-md break-words text-xs`}>{[e.target, describe(e), e.reason && `Motif : ${e.reason}`].filter(Boolean).join('. ') || '-'}</td></tr>))}</tbody>
             </table></div>
           )}

@@ -37,7 +37,7 @@ export const ReferentialForm: React.FC<StepProps & { kind: Kind }> = ({ kind, fa
     <form onSubmit={submit} className="space-y-4">
       <p className="text-xs text-slate-600 dark:text-slate-300">{HELP[kind]}</p>
       {rows.length === 0 ? <p className="text-sm text-slate-500">Rien d’enregistré.</p> : (
-        <div className="overflow-x-auto"><table className="w-full min-w-[520px]">
+        <div className="relative overflow-x-auto"><table className="w-full min-w-[520px]">
           <thead><tr>{columns.map((c) => <th key={c.key} scope="col" className="pb-1.5 pr-2 text-left text-xs font-semibold text-slate-600 dark:text-slate-300">{c.label}</th>)}<th scope="col"><span className="sr-only">Action</span></th></tr></thead>
           <tbody>{rows.map((r, i) => (
             <tr key={i}>{columns.map((c, ci) => (

@@ -407,5 +407,16 @@ begin
   if bad is not null then raise exception '[H5] Référence inter-hôtels possible : %', bad; end if;
 end $$;
 
+-- H6 : une seule relation vers la table parente, sinon les jointures PostgREST de l'API échouent (GET /forecasts).
+do $$
+declare bad text;
+begin
+  select string_agg(conrelid::regclass::text, ', ') into bad from (
+    select conrelid, confrelid from pg_constraint where contype = 'f'
+      and confrelid in ('public.revenue_forecast_runs'::regclass, 'public.daily_rate_intelligence'::regclass)
+    group by 1, 2 having count(*) > 1) q;
+  if bad is not null then raise exception '[H6] Jointure ambiguë : %', bad; end if;
+end $$;
+
 select 'ADMIN_SECURITY_OK';
 rollback;

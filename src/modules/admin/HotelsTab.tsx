@@ -34,7 +34,7 @@ export const HotelsTab: React.FC<Props> = (props) => {
         {(state.error || missing) && <div className="space-y-2 p-4">{state.error && <Notice tone="error">{state.error}</Notice>}
           {missing && <Notice tone="warning">Un hôtel ajouté n’apparaît dans le sélecteur du haut qu’après rechargement. <button type="button" className="font-semibold underline" onClick={() => window.location.reload()}>Recharger l’application</button></Notice>}</div>}
         {hotels.length === 0 ? <EmptyState title="Aucun hôtel" description={me.canAdmin ? 'Ajoutez un premier hôtel pour commencer.' : 'Demandez un accès à votre administrateur.'} /> : (
-          <div className="overflow-x-auto"><table className="w-full min-w-[640px]">
+          <div className="relative overflow-x-auto"><table className="w-full min-w-[640px]">
             <thead className="border-b border-slate-100 dark:border-slate-800"><tr>{['Hôtel', 'Ville', 'Chambres', 'État'].map((h) => <th key={h} scope="col" className={thClass}>{h}</th>)}<th scope="col" className={thClass}><span className="sr-only">Actions</span></th></tr></thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">{hotels.map((h) => (
               <tr key={h.id}><td className={`${tdClass} font-semibold`}>{h.name}{h.id === currentHotelId && <span className="font-normal text-slate-500"> (ouvert)</span>}</td><td className={tdClass}>{h.city ?? '-'}</td><td className={`${tdClass} tabular-nums`}>{h.room_count === null ? 'Non renseigné' : formatNumber(h.room_count)}</td>

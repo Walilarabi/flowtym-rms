@@ -68,7 +68,7 @@ export const PrivacyTab: React.FC<TabProps> = (props) => {
       </Panel>
       <Panel title="Historique des demandes" bodyClassName="">
         <Load state={list}>{({ requests }) => requests.length === 0 ? <EmptyState title="Aucune demande" /> : (
-          <div className="overflow-x-auto"><table className="w-full min-w-[640px]"><thead className="border-b border-slate-100 dark:border-slate-800"><tr>{['Date', 'Type', 'État', 'Demandée par', 'Motif et note'].map((h) => <th key={h} scope="col" className={thClass}>{h}</th>)}</tr></thead>
+          <div className="relative overflow-x-auto"><table className="w-full min-w-[640px]"><thead className="border-b border-slate-100 dark:border-slate-800"><tr>{['Date', 'Type', 'État', 'Demandée par', 'Motif et note'].map((h) => <th key={h} scope="col" className={thClass}>{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">{requests.map((r) => <tr key={r.id}><td className={`${tdClass} whitespace-nowrap tabular-nums`}>{formatDateTime(r.requested_at)}</td><td className={tdClass}>{r.kind === 'export' ? 'Export' : 'Suppression'}</td><td className={tdClass}><Badge tone={STATUS[r.status][1]}>{STATUS[r.status][0]}</Badge></td><td className={tdClass}>{r.requested_by_email ?? '-'}</td><td className={tdClass}>{[r.reason_text, r.closing_note].filter(Boolean).join(' / ') || '-'}</td></tr>)}</tbody></table></div>
         )}</Load>
       </Panel>

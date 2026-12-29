@@ -43,7 +43,7 @@ export const PlanTab: React.FC<TabProps> = (props) => {
       </Panel>
       {props.me.isPlatformAdmin && <SubscriptionForm key={s.version} {...props} data={state.data} reload={state.reload} />}
       <Panel title="Comparer les offres" subtitle="Plafonds et contenus proposés, à valider par FLOWTYM." bodyClassName="">
-        <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm">
+        <div className="relative overflow-x-auto"><table className="w-full min-w-[720px] text-sm">
           <thead className="border-b border-slate-100 dark:border-slate-800"><tr><th scope="col" className="px-4 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-300">Contenu</th>{plans.map((p) => <th key={p.code} scope="col" className="px-4 py-3 text-left font-semibold">{p.label}{p.code === s.planCode && <span className="block text-xs font-normal text-violet-700 dark:text-violet-300">Offre actuelle</span>}</th>)}</tr></thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             <PlanRow label="Prix" cells={plans.map((p) => p.priceNote)} />

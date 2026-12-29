@@ -18,7 +18,7 @@ export const MembersTab: React.FC<TabProps> = (props) => {
         <Load state={members}>{(data) => {
           const rows = data.members.filter((m) => !needle || `${m.fullName ?? ''} ${m.email}`.toLowerCase().includes(needle));
           return rows.length === 0 ? <EmptyState title={needle ? 'Aucun membre ne correspond' : 'Aucun membre'} description={needle ? undefined : 'Invitez une première personne depuis l’onglet Invitations.'} /> : (
-            <div className="overflow-x-auto"><table className="w-full min-w-[720px]">
+            <div className="relative overflow-x-auto"><table className="w-full min-w-[720px]">
               <thead className="border-b border-slate-100 dark:border-slate-800"><tr>
                 <th scope="col" className={thClass}>Personne</th><th scope="col" className={thClass}>Rôle</th><th scope="col" className={thClass}>Accès par hôtel</th><th scope="col" className={thClass}>État</th><th scope="col" className={thClass}><span className="sr-only">Action</span></th>
               </tr></thead>

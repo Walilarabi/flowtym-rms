@@ -103,7 +103,7 @@ const SkipForm: React.FC<{ busy: boolean; skipped?: string; onSkip: (reason: str
   return (
     <form onSubmit={(e) => { e.preventDefault(); onSkip(reason.trim()); }} className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-end dark:border-slate-800">
       <TextField className="flex-1" label="Cette étape ne vous concerne pas ? Motif" required minLength={3} maxLength={300} value={reason} onChange={setReason} />
-      <button type="submit" className={buttonClass.secondary} disabled={busy || reason.trim().length < 3}>Écarter l’étape</button>
+      <button type="submit" className={`${buttonClass.secondary} self-start sm:self-auto`} disabled={busy || reason.trim().length < 3}>Écarter l’étape</button>
     </form>
   );
 };

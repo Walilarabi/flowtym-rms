@@ -65,7 +65,7 @@ export const SourcesForm: React.FC<StepProps> = ({ facts, busy, disabled, save, 
           <SelectField label="Type" disabled={disabled} value={r.kind} onChange={(kind) => set(i, { kind })} options={KINDS} />
           <TextField label="Nom du logiciel" required maxLength={80} disabled={disabled} value={r.name} onChange={(name) => set(i, { name })} />
           <SelectField label="Transmission" disabled={disabled} value={r.mode} onChange={(mode) => set(i, { mode })} options={MODES} />
-          {!disabled && <button type="button" className={buttonClass.secondary} aria-label={`Retirer la source ${r.name || i + 1}`} onClick={() => setRows((x) => x.filter((_, k) => k !== i))}>Retirer</button>}
+          {!disabled && <button type="button" className={`${buttonClass.secondary} justify-self-start`} aria-label={`Retirer la source ${r.name || i + 1}`} onClick={() => setRows((x) => x.filter((_, k) => k !== i))}>Retirer</button>}
         </li>))}</ul>
       {!disabled && <div className="flex flex-wrap gap-2"><button type="button" className={buttonClass.secondary} disabled={rows.length >= 10} onClick={() => setRows((r) => [...r, { kind: 'other', name: '', mode: 'file' }])}><Plus size={15} /> Ajouter une source</button><Submit busy={busy} disabled={disabled} /></div>}
     </form>

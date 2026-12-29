@@ -8,8 +8,10 @@ type Source = { table: string; columns: string; action: string; actor: string; a
 const SOURCES: Record<string, Source> = {
   access: { table: "organization_access_audit_logs", columns: "id,created_at,hotel_id,actor_user_id,actor_email,target_email,action,before_state,after_state,reason_text", action: "action", actor: "actor_user_id", at: "created_at",
     map: (r) => ({ action: r.action, target: r.target_email, before: r.before_state, after: r.after_state, reason: r.reason_text }) },
-  settings: { table: "hotel_settings_audit_logs", columns: "id,created_at,hotel_id,actor_user_id,action_type,entity_type,reason_text", action: "action_type", actor: "actor_user_id", at: "created_at",
-    map: (r) => ({ action: r.action_type, target: r.entity_type, reason: r.reason_text }) },
+  settings: { table: "hotel_settings_audit_logs", columns: "id,created_at,hotel_id,actor_user_id,action_type,entity_type,before_state,after_state,reason_text", action: "action_type", actor: "actor_user_id", at: "created_at",
+    // Le détail n'est renvoyé que pour la fiche hôtel : les autres états sont volumineux et techniques.
+    map: (r) => r.action_type === "hotel_profile_updated" ? { action: r.action_type, target: null, before: r.before_state, after: r.after_state, reason: r.reason_text }
+      : { action: r.action_type, target: r.entity_type === "hotel" ? null : r.entity_type, reason: r.reason_text } },
   decisions: { table: "rm_decision_audit_logs", columns: "id,created_at,hotel_id,actor_user_id,action_type,stay_date,previous_rate,final_rate,reason_text", action: "action_type", actor: "actor_user_id", at: "created_at",
     map: (r) => ({ action: r.action_type, target: r.stay_date, before: r.previous_rate === null ? null : { rate: r.previous_rate }, after: r.final_rate === null ? null : { rate: r.final_rate }, reason: r.reason_text }) },
   planning: { table: "hotel_planning_audit_logs", columns: "id,created_at,hotel_id,actor_user_id,entity_type,stay_date,origin,reason_text", action: "entity_type", actor: "actor_user_id", at: "created_at",

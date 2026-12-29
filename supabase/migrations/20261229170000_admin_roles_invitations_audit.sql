@@ -150,6 +150,8 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- 4. Références croisées : une ligne ne peut plus viser une recommandation ou une prévision
 --    d'un autre hôtel. NOT VALID : l'existant n'est pas revérifié, toute écriture l'est.
+--    La clé simple d'origine est remplacée, pas doublée : deux relations vers la même table
+--    rendent ambiguë la jointure PostgREST (GET /forecasts échouait).
 -- ---------------------------------------------------------------------------
 create unique index if not exists daily_rate_intelligence_id_hotel_org_uidx on public.daily_rate_intelligence (id, hotel_id, organization_id);
 create unique index if not exists revenue_forecast_runs_id_hotel_org_uidx on public.revenue_forecast_runs (id, hotel_id, organization_id);
@@ -171,6 +173,9 @@ begin
       references public.daily_rate_intelligence (id, hotel_id, organization_id) on delete set null (rate_intelligence_id) not valid;
   end if;
 end $$;
+alter table public.daily_demand_forecasts drop constraint if exists daily_demand_forecasts_forecast_run_id_fkey;
+alter table public.hotel_rate_calendar_entries drop constraint if exists hotel_rate_calendar_entries_source_recommendation_id_fkey;
+alter table public.rm_decision_audit_logs drop constraint if exists rm_decision_audit_logs_rate_intelligence_id_fkey;
 
 -- ---------------------------------------------------------------------------
 -- 5. Journal des accès, en ajout seul (aucun droit d'écriture, même pour service_role)
