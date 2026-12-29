@@ -207,3 +207,7 @@ La lecture ci-dessus est un contrôle ponctuel, pas un parseur. À demander en E
 la liste des réservations Topsys (référence, référence canal, canal, dates, chambres, statut,
 montant, sans nom) et l'état d'occupation journalier.
 
+**Suites du 29/12/2026.** Rapprochement strict (chambre, dates et nom, en local) du planning du 11/12 avec le sort
+des réservations D-EDGE, arrivées du 12 au 28/12 : absentes du planning 300 annulées sur 304 ; lignes fictives
+23 sur 23 ; vraies chambres 33 sur 75, dont 16 sur 17 pour les profils suspects et 17 sur 58 pour les autres.
+L'exploitant demande d'ignorer aussi les suspectes en vraie chambre. Règles du produit : `docs/BOOKING_SCREENING.md`.

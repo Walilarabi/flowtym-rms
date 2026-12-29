@@ -235,6 +235,37 @@ critère vient de cette lecture ; le test n'est donc pas parfaitement vierge.
 Limites : une seule année ; D-EDGE seulement ; une réservation modifiée est lue dans son état actuel ;
 aucun rejeu des décisions tarifaires possible sans historique des tarifs publiés.
 
+### 7.4 Avec le tri du carnet (docs/BOOKING_SCREENING.md)
+
+Biais du carnet attendu sur octobre-décembre, réservations triées puis v2 :
+
+| Délai | v2 seule | Profils automatiques + v2 | Règle 3 nuits et plus + profils + v2 |
+|---|---:|---:|---:|
+| J-7 (82 nuits) | +43 % | +7 % | +6 % |
+| J-14 | | +20 % | +18 % |
+| J-30 | | +13 % | +10 % |
+| J-60 (29 nuits) | | +101 % | +89 % |
+
+**Le critère n'est toujours pas tenu.** Le protocole demande un biais J-7 dans ± 15 % **et** 80 % des nuits
+à moins de deux écarts-types ; on obtient 63 % des nuits. La moyenne masque aussi décembre : octobre −2 %,
+novembre −8 %, **décembre +42 à +44 %**. À J-60, l'écart relatif porte sur environ deux chambres.
+
+Réserve : la règle « 3 nuits et plus » a été choisie **après** lecture d'octobre-décembre. Cette période ne la
+prouve donc pas. Le test propre est la prévision ci-dessous.
+
+### 7.5 Prévision consignée le 29/12/2026, à vérifier
+
+Réservations présentes dans D-EDGE le 29/12 à 9 h 53, en nuitées. À comparer à celles **de ces mêmes
+réservations** qui seront honorées ; les réservations prises ensuite ne comptent pas.
+
+| Période | Brut | Après tri | Attendu |
+|---|---:|---:|---:|
+| 1er-31 janvier | 1 828 | 167 | **101** |
+| 1er-28 février | 808 | 52 | **22** |
+| 1er-21 mars | 193 | 8 | **4** |
+
+Il suffira d'un export D-EDGE début février (janvier) puis fin mars. Moins de 30 nuitées : non concluant.
+
 ## 6. Tests
 
 `src/domain/expectedOnTheBooks.test.ts` (8 tests, jeu fictif) : survie par tranche, censure des

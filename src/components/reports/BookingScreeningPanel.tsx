@@ -38,6 +38,8 @@ export const BookingScreeningPanel: React.FC<Props> = ({ supabase, hotelId, show
   if (loading && !data) return <LoadingPanel label="Chargement du tri du carnet" />;
   if (error || !data) return <ErrorPanel message={error ?? 'Réponse vide'} onRetry={reload} />;
   const s = data.summary;
+  // Même réservation au canal et au PMS : une seule arrivée à annoncer.
+  const soon = data.arrivingSoon.filter((b) => !data.arrivingSoon.some((o) => o !== b && o.channelReference === b.externalReservationId));
   const tab = (id: 'excluded' | 'counted', label: string) => (
     <button type="button" aria-pressed={view === id} onClick={() => { setView(id); setLimit(PAGE); }} className={`${smallButton} aria-pressed:border-violet-500 aria-pressed:text-violet-700 dark:aria-pressed:text-violet-300`}>{label}</button>
   );
@@ -49,9 +51,9 @@ export const BookingScreeningPanel: React.FC<Props> = ({ supabase, hotelId, show
         {!data.migrationApplied && <Notice tone="warning">La base de cet hôtel n’a pas encore les tables du tri : aucune réservation n’est écartée.</Notice>}
         {data.migrationApplied && !data.settings.enabled && <Notice>Les règles automatiques sont éteintes pour cet hôtel. Seules les décisions prises à la main s’appliquent.</Notice>}
         {data.unavailable.map((u) => <Notice key={u.field} tone="warning">{u.reason}</Notice>)}
-        {data.arrivingSoon.length > 0 && <Notice tone="warning">
-          <strong>{data.arrivingSoon.length} réservation(s) écartée(s) arrivent sous {data.settings.arrivingSoonDays} jours.</strong> Gardez leur chambre : le client peut se présenter.
-          {' '}{data.arrivingSoon.slice(0, 8).map((b) => `${b.externalReservationId} (${fmtRange(b.arrivalDate, b.departureDate)})`).join(', ')}{data.arrivingSoon.length > 8 ? '…' : '.'}
+        {soon.length > 0 && <Notice tone="warning">
+          <strong>{soon.length} réservation(s) écartée(s) arrivent sous {data.settings.arrivingSoonDays} jours.</strong> Gardez leur chambre : le client peut se présenter.
+          {' '}{soon.slice(0, 8).map((b) => `${b.externalReservationId} (${fmtRange(b.arrivalDate, b.departureDate)})`).join(', ')}{soon.length > 8 ? '…' : '.'}
         </Notice>}
         {data.cancelledInChannel.length > 0 && <Notice tone="warning">
           <strong>{data.cancelledInChannel.length} chambre(s) à vérifier au PMS :</strong> la réservation est annulée au canal mais encore active au PMS. Elle reste comptée.
@@ -65,7 +67,7 @@ export const BookingScreeningPanel: React.FC<Props> = ({ supabase, hotelId, show
         {rows.length === 0 ? <EmptyState title={search ? 'Aucune réservation ne correspond' : view === 'excluded' ? 'Aucune réservation écartée' : 'Aucune réservation à venir'} description={search ? 'Modifiez la recherche.' : 'Les réservations viennent des exports importés.'} /> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px]">
-              <thead><tr><th className={th}>Référence</th><th className={th}>Séjour</th><th className={th}>Canal et plan</th><th className={th}>{view === 'excluded' ? 'Motif' : 'Source'}</th><th className={th}><span className="sr-only">Action</span></th></tr></thead>
+              <thead><tr><th className={th}>Référence</th><th className={th}>Séjour</th><th className={th}>Canal et plan</th><th className={th}>{view === 'excluded' ? 'Motif' : 'Source'}</th><th className={th} aria-label="Action" /></tr></thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">{rows.slice(0, limit).map((b) => (
                 <tr key={`${b.sourceSystem}|${b.externalReservationId}|${b.arrivalDate}`}>
                   <td className={`${td} font-medium`}>{b.externalReservationId}{b.channelReference && b.channelReference !== b.externalReservationId ? <span className="block text-xs text-slate-500">canal {b.channelReference}</span> : null}</td>
