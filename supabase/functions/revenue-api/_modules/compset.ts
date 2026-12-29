@@ -239,6 +239,7 @@ async function write(ctx: HotelContext): Promise<ModuleResult | null> {
   if (ctx.path === "competitors") {
     if (!str(b.name)) return ko("Nom du concurrent obligatoire", 400);
     const { data, error } = await ctx.supabase.rpc("create_compset_competitor", { p_hotel_id, p_name: b.name, p_stars: num(b.stars), p_room_count: num(b.roomCount), p_distance_meters: num(b.distanceMeters) });
+    if (error?.code === "23505") return ko("Ce concurrent existe déjà", 409);
     return error ? conflict(error, "Ajout du concurrent") : ok({ competitor: data }, 201);
   }
   if (ctx.path === "mappings") {
