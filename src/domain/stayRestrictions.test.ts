@@ -146,3 +146,10 @@ test("protection : quantile normal, Littlewood, et 0 quand la demande tardive ne
   assert.ok(protectionByWeekday(rows(90), { asOfDate: today, commissionPct: 15, capacity: 40 }).every((p) => p.rooms === 0));
   assert.match(protectionByWeekday([], { asOfDate: today, commissionPct: 15, capacity: 40 })[0].reason, /Moins de/);
 });
+
+test("compression : une nuit déjà complète ne déclenche aucune durée minimale", () => {
+  const night = (date: string, booked: number, unconstrained: number) => ({ date, capacity: 40, booked, p50: Math.min(40, unconstrained), unconstrained });
+  const run = (booked: number) => suggestRestrictions({ nights: [night("2027-05-05", booked, 42), night("2027-05-06", 20, 28)], rules: [], ctx: { roomTypeId: "a", ratePlanId: "b", channel: null }, today: "2027-04-01", stranded: [] });
+  assert.equal(run(40).length, 0);
+  assert.equal(run(35).length, 1);
+});

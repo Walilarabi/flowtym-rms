@@ -287,6 +287,7 @@ revoke all on function flowtym_private.yield_before_write(), flowtym_private.yie
 -- ---------------------------------------------------------------------------
 -- 7. Décision sur une restriction : statut, calendrier et journaux dans une seule transaction
 -- ---------------------------------------------------------------------------
+-- Conflit de version en P0001, pas en 40001 : PostgREST rejoue sans fin une transaction qui échoue en 40001.
 create function public.decide_restriction(p_hotel_id uuid, p_rule_id uuid, p_action text, p_expected_version integer, p_reason text default null)
 returns public.hotel_restriction_rules
 language plpgsql security invoker set search_path = pg_catalog, public, flowtym_private as $$
@@ -301,7 +302,7 @@ declare
 begin
   select * into r from public.hotel_restriction_rules where id = p_rule_id and hotel_id = p_hotel_id for update;
   if not found then raise exception 'Restriction introuvable.' using errcode = 'P0001'; end if;
-  if p_expected_version is null or r.version <> p_expected_version then raise exception 'VERSION_CONFLICT' using errcode = '40001'; end if;
+  if p_expected_version is null or r.version <> p_expected_version then raise exception 'VERSION_CONFLICT' using errcode = 'P0001'; end if;
   if p_action not in ('accept','reject','lift') then raise exception 'Action inconnue.' using errcode = 'P0001'; end if;
   if (p_action = 'lift') <> (r.status = 'accepted') or (p_action <> 'lift' and r.status <> 'proposed') then
     raise exception 'Action impossible : la restriction a déjà été décidée.' using errcode = 'P0001';
@@ -350,7 +351,11 @@ begin
       if exists (select 1 from jsonb_array_elements(v_entries) x where (x->>'min_stay')::int > (x->>'max_stay')::int) then
         raise exception 'Contradiction avec le calendrier : durée minimale supérieure à la durée maximale.' using errcode = 'P0001';
       end if;
-      perform public.save_rate_calendar_entries(p_hotel_id, v_entries, left('Restriction acceptée : ' || r.label, 500));
+      begin
+        perform public.save_rate_calendar_entries(p_hotel_id, v_entries, left('Restriction acceptée : ' || r.label, 500));
+      exception when serialization_failure then
+        raise exception 'VERSION_CONFLICT' using errcode = 'P0001';
+      end;
     end if;
     perform set_config('flowtym.restriction_decision', r.id::text, true);
     update public.hotel_restriction_rules set status = 'accepted', storage = case when v_calendar then 'calendar' else 'rule' end,
@@ -371,7 +376,11 @@ begin
       join public.hotel_rate_calendar_entries e on e.hotel_id = p_hotel_id and e.room_type_id = (c->>'r')::uuid and e.rate_plan_id = (c->>'p')::uuid and e.stay_date = (c->>'d')::date
       where e.stay_date >= v_today;
       if v_entries is not null then
-        perform public.save_rate_calendar_entries(p_hotel_id, v_entries, left('Restriction levée : ' || r.label, 500));
+        begin
+          perform public.save_rate_calendar_entries(p_hotel_id, v_entries, left('Restriction levée : ' || r.label, 500));
+        exception when serialization_failure then
+          raise exception 'VERSION_CONFLICT' using errcode = 'P0001';
+        end;
       end if;
     end if;
     perform set_config('flowtym.restriction_decision', r.id::text, true);

@@ -48,7 +48,7 @@ async function overview(ctx: HotelContext): Promise<ModuleResult> {
   if (rooms.error) return dbError(rooms.error, "Lecture des typologies");
   const valid = new Set(s.strategies.map((x) => x.id)), { economics, settings, elasticity, sources, adr } = y.value;
   return ok({
-    engineVersion: ENGINE_VERSION, strategyEngineVersion: STRATEGY_ENGINE_VERSION, canEdit: isManager(ctx.profile), asOf: ctx.now().toISOString(),
+    engineVersion: ENGINE_VERSION, strategyEngineVersion: STRATEGY_ENGINE_VERSION, canEdit: isManager(ctx.profile), asOf: ctx.now().toISOString(), today: hotelToday(ctx.now(), ctx.hotel.timezone), currency: ctx.hotel.currency,
     catalog: STRATEGY_KINDS.map((kind) => {
       const needsCost = kind === "profit" && economics.variableCostPerRoom === null, needsCommission = ["net_revenue", "profit"].includes(kind) && economics.commissionPct === null;
       return { kind, ...STRATEGY_CATALOG[kind], unavailableReason: needsCost ? "Saisissez d'abord le coût variable par chambre occupée." : needsCommission ? "Commission inconnue : saisissez-la ou importez le coût de distribution." : null };
@@ -171,7 +171,7 @@ function present(run: EngineRun, pricing: Pricing) {
       strategy: e.strategy ? { id: e.strategy.id, name: e.strategy.name, version: e.strategy.version, selectedBecause: e.strategy.selectedBecause, engineBar: e.strategy.engineBar, candidates: e.strategy.choice?.candidates ?? [] } : null,
       engineVersion: e.engineVersion,
     };
-  });
+  }).sort((a, b) => a.stayDate.localeCompare(b.stayDate) || a.roomType.name.localeCompare(b.roomType.name, "fr"));
 }
 const sum = (list: Array<ImpactEstimate | null>, key: "revenue" | "rooms" | "netRevenue" | "contribution") => {
   const known = list.filter((x): x is ImpactEstimate => !!x && x.delta[key] !== null);

@@ -42,6 +42,7 @@ export type ImpactEstimate = {
 };
 
 const r2 = (n: number) => Math.round(n * 100) / 100 + 0;
+const fr = (n: number) => String(r2(n)).replace(".", ",").replace("-", "−");
 export const SCENARIOS = ["low", "central", "high"] as const;
 
 export function outcomeAt(ctx: ImpactContext, price: number, demand: number, elasticity: number): Outcome {
@@ -77,11 +78,11 @@ export function estimateImpact(ctx: ImpactContext, proposedRate: number): Impact
     capacityBinds: after.rooms >= ctx.roomsLeft - 1e-9,
     elasticity: e,
     hypotheses: [
-      `Élasticité prix ${e.low} / ${e.central} / ${e.high} (${e.basis === "measured" ? "mesurée" : "hypothèse"}) : ${e.source}.`,
-      `Demande restant à venir : ${r2(d.central)} chambre(s) (de ${r2(d.low)} à ${r2(d.high)}), au plus ${r2(ctx.roomsLeft)} vendable(s).`,
+      `Élasticité prix ${fr(e.low)} / ${fr(e.central)} / ${fr(e.high)} (${e.basis === "measured" ? "mesurée" : "hypothèse"}) : ${e.source}.`,
+      `Demande restant à venir : ${fr(d.central)} chambre(s) (de ${fr(d.low)} à ${fr(d.high)}), au plus ${fr(ctx.roomsLeft)} vendable(s).`,
       "Chaque chambre restante est comptée au tarif affiché ; les réservations déjà prises ne changent pas.",
-      commissionPct === null ? "Commission inconnue : revenu net indisponible." : `Commission ${commissionPct} % sur chaque nouvelle vente.`,
-      ...(variableCostPerRoom === null ? [] : [`Coût variable ${variableCostPerRoom} par chambre occupée.`]),
+      commissionPct === null ? "Commission inconnue : revenu net indisponible." : `Commission ${fr(commissionPct)} % sur chaque nouvelle vente.`,
+      ...(variableCostPerRoom === null ? [] : [`Coût variable ${fr(variableCostPerRoom)} par chambre occupée.`]),
     ],
   };
 }

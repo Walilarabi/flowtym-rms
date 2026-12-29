@@ -151,7 +151,9 @@ export function suggestRestrictions(input: { nights: DemandNight[]; rules: Restr
     const length = j - i + 1, from = nights[i].date, to = nights[j].date;
     const next = weak(j + 1), prev = weak(i - 1);
     const already = nights.slice(i, j + 1).every((n) => { const d = dayRestrictions(n.date, input.ctx, index); return Math.max(d.minStayArrival ?? 1, d.minStayThrough ?? 1) > 1 || d.stopSell || d.closedToArrival; });
-    if (length <= 2 && (next || prev) && !already) {
+    // Nuits déjà complètes : plus rien à orienter.
+    const sellable = nights.slice(i, j + 1).some((n) => n.booked === null || n.booked < (n.capacity as number));
+    if (length <= 2 && (next || prev) && !already && sellable) {
       const min = next ? length + 1 : 2;
       out.push({ action: "create", key: `compression:${from}:${to}`, draft: {
         ...EMPTY, dateFrom: from, dateTo: to, ...(next ? { minStayArrival: min } : { minStayThrough: min }),

@@ -156,6 +156,9 @@ export type ChoiceInput = {
   cutAllowed: boolean; params: StrategyParams; impact: ImpactContext | null; currency: string;
 };
 
+/** En dessous, l'effet estimé d'un prix est négligeable : baisser ou monter ne serait étayé par rien. */
+export const MIN_RESIDUAL_DEMAND = 0.5;
+
 export function chooseStrategyPrice(input: ChoiceInput): StrategyChoice {
   const { current, base, params, impact } = input;
   const constraints: string[] = [];
@@ -170,13 +173,13 @@ export function chooseStrategyPrice(input: ChoiceInput): StrategyChoice {
   if (params.objective === "engine") return stay("Objectif : suivre le moteur, dans les garde-fous de la stratégie.");
   if (!impact) return stay("Objectif non évalué : prévision de demande indisponible pour cette nuit. Proposition du moteur conservée.");
   const metric = METRIC[params.objective];
-  // Demande restante nulle : on garde le cas limite d'une demande infime, sinon le prix sauterait dès la première chambre prévue.
-  const demand = Math.max(impact.residualDemand.central, 0.001);
+  const demand = impact.residualDemand.central;
   const scores = (price: number) => SCENARIOS.map((s) => outcomeAt(impact, price, demand, impact.elasticity[s])[metric]);
   if (scores(basePrice).some((v) => v === null)) {
     return stay(metric === "contribution" ? "Objectif non évalué : commission ou coût variable non renseigné. Proposition du moteur conservée." : "Objectif non évalué : commission inconnue. Proposition du moteur conservée.");
   }
   if (impact.roomsLeft <= 0) return stay("Aucune chambre restant à vendre : le prix ne change rien au résultat estimé.");
+  if (demand < MIN_RESIDUAL_DEMAND) return stay("Demande restant à venir quasi nulle selon la prévision : aucun gain estimable à s'écarter du moteur.");
   const steps = Math.floor(params.ladderPct / params.ladderStepPct + 1e-9);
   const prices = new Set<number>([basePrice]);
   for (let i = -steps; i <= steps; i++) prices.add(round(base * (1 + i * params.ladderStepPct / 100)));

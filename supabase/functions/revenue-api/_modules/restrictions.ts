@@ -231,7 +231,7 @@ async function decide(ctx: HotelContext): Promise<ModuleResult> {
   const b = await bodyOf(ctx);
   if (!b || !isId(b.id) || !["accept", "reject", "lift"].includes(b.action) || !Number.isInteger(b.expectedVersion)) return ko("id, action (accept, reject, lift) et expectedVersion obligatoires", 400);
   const { data, error } = await ctx.supabase.rpc("decide_restriction", { p_hotel_id: ctx.hotel.id, p_rule_id: b.id, p_action: b.action, p_expected_version: b.expectedVersion, p_reason: reasonOf(b) });
-  if (error?.code === "40001") return CONFLICT;
+  if (error?.message?.includes("VERSION_CONFLICT")) return CONFLICT;
   if (error && /RATE_(BELOW|ABOVE)_PLAN/.test(error.message)) return ko("Un tarif du calendrier est hors des bornes de son plan : corrigez-le avant de poser la restriction.", 422);
   if (error) return dbError(error, "Décision sur la restriction");
   const row = Array.isArray(data) ? data[0] : data;

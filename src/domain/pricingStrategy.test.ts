@@ -97,17 +97,24 @@ test("propriété : prudent jamais plus agressif que dynamique, équilibré entr
   }
 });
 
+// Seule exception, voulue : au passage de MIN_RESIDUAL_DEMAND, l'objectif commence ou cesse d'être évalué.
 test("propriété : plus de demande prévue ou de carnet ne baisse jamais le prix", () => {
-  const r = rng(5);
+  const r = rng(5), evaluated = (c: { evidence: unknown }) => (c.evidence as { strategy?: { choice?: { evaluated: boolean } } }).strategy?.choice?.evaluated;
+  let compared = 0;
   for (let i = 0; i < 800; i++) {
     const w = { ...world(r), yesterday: null }, kind = pick(r, [...STRATEGY_KINDS]), s = strategy(kind);
     const more = { ...w, demand: w.demand + between(r, 0, w.rooms * 0.6) };
     const a = reco(run(w, s)), b = reco(run(more, s));
-    if (a && b) assert.ok(b.decision.suggestedBar >= a.decision.suggestedBar - 1e-9, `${kind} ${JSON.stringify(w)} ${a.decision.suggestedBar} -> ${b.decision.suggestedBar}`);
+    if (a && b && evaluated(a) === evaluated(b) && ++compared) assert.ok(b.decision.suggestedBar >= a.decision.suggestedBar - 1e-9, `${kind} ${JSON.stringify(w)} ${a.decision.suggestedBar} -> ${b.decision.suggestedBar}`);
     const u = Math.max(w.demand, w.rooms), fuller = { ...w, demand: u, booked: Math.min(w.rooms, w.booked + 3) };
     const c = reco(run({ ...w, demand: u }, s)), e = reco(run(fuller, s));
     if (c && e && kind !== "occupancy" && !(e.roomsRemaining === 0)) assert.ok(e.decision.score! >= c.decision.score!);
   }
+  assert.ok(compared > 400, `${compared} comparaisons`);
+});
+
+test("demande restante quasi nulle : aucun objectif ne s'écarte du moteur", () => {
+  for (const objective of ["occupancy", "revpar"] as const) assert.equal(choose(objective, impact({ residualDemand: { low: 0, central: 0.2, high: 1 } })).price, 100);
 });
 
 test("un maintien imposé par les données n'est jamais déplacé par un objectif", () => {
