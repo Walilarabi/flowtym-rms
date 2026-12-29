@@ -6,7 +6,7 @@ import {
 } from "../_shared/stayRestrictions.ts";
 import { decideOverbooking, estimateNoShow, protectionByWeekday, PROTECTION_LEAD_DAYS } from "../_shared/overbooking.ts";
 import { adviseStayRestrictions } from "../_shared/restrictionAdvisor.ts";
-import { loadReservationWindow } from "../_shared/reservationWindow.ts";
+import { loadDemandWindow } from "../_shared/demandWindow.ts";
 import { readAllPages, truncatedReadMessage } from "../_shared/pagedRead.ts";
 import { daysBetween, shiftDate } from "../_shared/demandForecast.ts";
 import { dbError, hotelToday, isIsoDate, isManager, ko, ok, type HotelContext, type HotelModule, type ModuleResult } from "./types.ts";
@@ -72,10 +72,14 @@ async function currentRules(ctx: HotelContext, from: string, to: string) {
 /** Réservations de la source de référence, dernier état connu : 53 semaines passées et l'avenir. */
 async function bookings(ctx: HotelContext, to: string, source: string | null) {
   const asOf = ctx.now().toISOString(), today = hotelToday(ctx.now(), ctx.hotel.timezone);
-  if (!source) return { ok: true as const, rows: [] as any[], reason: "Aucune source de réservations complète : importez l'export PMS et désignez la source de référence." as string | null };
-  const w = await loadReservationWindow(ctx.supabase, ctx.hotel.id, { startDate: shiftDate(today, -392), endDate: to, asOf, sinceIso: asOf });
+  if (!source) return { ok: true as const, rows: [] as any[], held: [] as any[], raw: [] as any[], reason: "Aucune source de réservations complète : importez l'export PMS et désignez la source de référence." as string | null };
+  const w = await loadDemandWindow(ctx.supabase, ctx.hotel, { startDate: shiftDate(today, -392), endDate: to, asOf, sinceIso: asOf }, source);
   if (w.status === "error" || w.status === "truncated") return { ok: false as const, result: ko(w.error.message, w.status === "truncated" ? 413 : 400) };
-  return { ok: true as const, rows: (w.window.events as any[]).filter((r) => r.source_system === source), reason: null };
+  const own = (list: any[]) => list.filter((r) => r.source_system === source);
+  // `rows` = demande ; `held` = chambres occupées à l'inventaire (écartées comprises, sauf lignes fictives) ; `raw` = tout.
+  const raw = own("rawEvents" in w.window ? w.window.rawEvents : []);
+  const fictitious = new Set("screening" in w.window ? w.window.screening.excluded.filter((e) => e.reason === "fictitious_room").map((e) => e.reservationKey) : []);
+  return { ok: true as const, rows: own(w.window.events), held: raw.filter((r) => !fictitious.has(r.reservation_key)), raw, reason: null };
 }
 const ACTIVE = ["confirmed", "checked_out"];
 function observedStays(rows: any[], planId: string | null): ObservedStay[] {
@@ -90,7 +94,7 @@ function observedStays(rows: any[], planId: string | null): ObservedStay[] {
 async function demand(ctx: HotelContext, from: string, to: string): Promise<{ ok: true; nights: DemandNight[]; source: string | null; modelVersion: string; asOf: string | null; unavailable: Array<{ field: string; reason: string }> } | Fail> {
   const f = await loadDemandForecast(ctx, from, to);
   if (!f.ok) return f;
-  const booked = new Map(f.position.nights.map((n) => [n.date, n.rooms]));
+  const booked = new Map(f.position.nights.map((n) => [n.date, n.rooms === null ? null : n.rooms + n.heldRooms])); // inventaire : chambres écartées comprises
   const missing = f.value.nights.filter((n) => n.p50 === null);
   return { ok: true, modelVersion: f.value.modelVersion, source: f.position.sources.reservations, asOf: f.position.sources.reservationsAsOf,
     nights: f.value.nights.map((n) => ({ date: n.date, capacity: n.capacity || null, booked: booked.get(n.date) ?? null, p50: n.p50, unconstrained: n.unconstrained })),
@@ -125,7 +129,7 @@ async function overview(ctx: HotelContext): Promise<ModuleResult> {
   const index = indexRules(rules.effective), room = s.roomTypes.find((r) => r.id === sel.roomTypeId);
   const sold = new Map<string, number>();
   let unmapped = 0;
-  for (const r of b.rows.filter((r) => ACTIVE.includes(r.status) && r.departure_date > p.from)) {
+  for (const r of b.held.filter((r) => ACTIVE.includes(r.status) && r.departure_date > p.from)) {
     if (!r.room_type_id) unmapped++;
     if (r.room_type_id !== sel.roomTypeId) continue;
     for (let x = r.arrival_date < p.from ? p.from : r.arrival_date; x < r.departure_date && x <= shiftDate(p.to, 1); x = shiftDate(x, 1)) sold.set(x, (sold.get(x) ?? 0) + (Number(r.rooms_count) || 1));
@@ -138,7 +142,7 @@ async function overview(ctx: HotelContext): Promise<ModuleResult> {
   const suggestions = suggestRestrictions({ nights: d.nights, rules: rules.forSuggestions, ctx: sel, today, stranded }).map((x) => x.action === "create"
     ? { ...x, simulation: simulateRestriction({ comparable: comparableStays(stays, x.draft.dateFrom, x.draft.dateTo, today), baseline: rules.effective, candidate: [{ ...x.draft, id: "candidate", source: "rule" }], nights: d.nights, commissionPct: y.value.economics.commissionPct }) } : x);
   const known = new Set(((stored.data ?? []) as any[]).map((r) => r.evidence?.key).filter(Boolean));
-  const advice = b.rows.length ? adviseStayRestrictions(b.rows, { asOf: ctx.now().toISOString() }) : null;
+  const advice = b.raw.length ? adviseStayRestrictions(b.raw, { asOf: ctx.now().toISOString() }) : null;
   return ok({
     ...p, today, asOf: ctx.now().toISOString(), nature: "computed", canEdit: isManager(ctx.profile), selected: sel, roomTypes: s.roomTypes, ratePlans: s.ratePlans,
     channels: [...new Set(b.rows.map((r) => (r.channel ?? "").trim()).filter(Boolean))].sort(),

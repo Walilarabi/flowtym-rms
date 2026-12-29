@@ -15,6 +15,7 @@ import { assistantModule } from "./assistant.ts";
 import { compsetModule } from "./compset.ts";
 import { connectorsModule } from "./connectors.ts";
 import { adminModule } from "./admin.ts";
+import { bookingScreeningModule } from "./bookingScreening.ts";
 import { commandCenterModule } from "./commandCenter.ts";
 
 const HOTEL_MODULES: Record<string, HotelModule> = {
@@ -27,6 +28,7 @@ const HOTEL_MODULES: Record<string, HotelModule> = {
   "groups": groupsModule,
   "budgets": budgetsModule,
   "alerts": alertsModule,
+  "booking-screening": bookingScreeningModule,
   "meetings": meetingsModule,
   "automation": automationModule,
   "assistant": assistantModule,

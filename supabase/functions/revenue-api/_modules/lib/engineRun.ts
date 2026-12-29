@@ -13,7 +13,7 @@ import {
   buildReservationSourceReport, deriveReservationSnapshots, selectComparableCompetitorRates, selectMarketDemandObservations, selectReservationSnapshotOrigin,
 } from "../../_shared/importedData.ts";
 import { readAllPages, truncatedReadMessage } from "../../_shared/pagedRead.ts";
-import { loadReservationWindow } from "../../_shared/reservationWindow.ts";
+import { loadDemandWindow } from "../../_shared/demandWindow.ts";
 import { summarizeExpectedOnTheBooks } from "../../_shared/expectedOnTheBooks.ts";
 import { daysBetween, shiftDate } from "../../_shared/demandForecast.ts";
 import type { EffectiveStrategy } from "../../_shared/pricingStrategy.ts";
@@ -33,10 +33,10 @@ async function pagedQuery(build: () => any, maxRows: number) {
 const fail = (error: string, status = 400, details?: unknown) => ({ ok: false as const, result: ko(error, status, details) as ModuleResult });
 
 /** Carnet attendu, mêmes règles que le résumé de performance (docs/EXPECTED_ON_THE_BOOKS.md). */
-async function expectedOnTheBooksFor(supabase: any, hotelId: string, asOf: string, range: { from: string; to: string }, referenceSource: string | null) {
+async function expectedOnTheBooksFor(supabase: any, hotel: { id: string; timezone?: string | null }, asOf: string, range: { from: string; to: string }, referenceSource: string | null) {
   if (range.to < asOf.slice(0, 10)) return { status: "no_future_nights" as const, sourceSystem: null, perimeter: null, result: null };
   const historyStart = new Date(Date.parse(asOf) - 365 * 86_400_000).toISOString().slice(0, 10);
-  const load = await loadReservationWindow(supabase, hotelId, { startDate: historyStart, endDate: range.to, asOf, sinceIso: asOf });
+  const load = await loadDemandWindow(supabase, hotel, { startDate: historyStart, endDate: range.to, asOf, sinceIso: asOf }, referenceSource);
   if (load.status !== "ok") {
     return { status: "unavailable" as const, reason: load.error?.message ?? load.status, sourceSystem: null, perimeter: null, result: null };
   }
@@ -174,7 +174,7 @@ export async function runPricingEngine(
   const configuredReference = typeof params.demand_thresholds?.pricing_v1?.reservation_reference_source_system === "string"
     ? params.demand_thresholds.pricing_v1.reservation_reference_source_system : null;
   const [eventsLoad, manualCompResult, manualMarketResult] = await Promise.all([
-    loadReservationWindow(supabase, hotelId, { startDate: start, endDate: end, asOf, sinceIso: oldestSnapshot }),
+    loadDemandWindow(supabase, hotel, { startDate: start, endDate: end, asOf, sinceIso: oldestSnapshot }, configuredReference),
     config.compset
       ? pagedQuery(() => supabase.from("hotel_competitor_rate_observations")
           .select("id,competitor_id,competitor_name,stay_date,observed_at,source_system,rate_amount,availability_status,room_type_label,rate_plan_label,los_nights,guests_count,channel,currency")
@@ -212,7 +212,7 @@ export async function runPricingEngine(
   // Carnet attendu (v3.5) : garde-fou contre les réservations qui ne viendront pas. Lecture
   // indépendante : en échec, le moteur tourne sans garde-fou et le dit dans la preuve.
   const expectedSummary = config.hardening.expectedOtbGuard
-    ? await expectedOnTheBooksFor(supabase, hotelId, asOf, { from: start, to: end }, reservationReport.referenceSource)
+    ? await expectedOnTheBooksFor(supabase, hotel, asOf, { from: start, to: end }, reservationReport.referenceSource)
     : null;
   const expectedOtb = expectedSummary && expectedSummary.status === "available" && expectedSummary.result
     ? {

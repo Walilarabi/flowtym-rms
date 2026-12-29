@@ -71,6 +71,8 @@ export interface ReservationEventRow {
   channel?: string | null;
   segment?: string | null;
   rate_plan_label?: string | null;
+  /** Type de chambre tel qu'exporté : repère les lignes fictives du PMS. */
+  room_type_label?: string | null;
   observed_at: string;
   created_at?: string | null;
 }

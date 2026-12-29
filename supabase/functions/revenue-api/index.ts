@@ -12,7 +12,7 @@ import {
 } from "./_shared/importedData.ts";
 import { handleIntegrationApi } from "./_shared/connectivity/integrationApi.ts";
 import { readAllPages, truncatedReadMessage } from "./_shared/pagedRead.ts";
-import { loadReservationWindow } from "./_shared/reservationWindow.ts";
+import { loadDemandWindow, screeningOverview } from "./_shared/demandWindow.ts";
 import { summarizeExpectedOnTheBooks } from "./_shared/expectedOnTheBooks.ts";
 import { adviseStayRestrictions } from "./_shared/restrictionAdvisor.ts";
 import { profileForHotel } from "./_modules/lib/hotelAccess.ts";
@@ -142,7 +142,7 @@ async function loadForecastOnTheBooks(supabase: any, hotel: Hotel, start: string
     ? paramsResult.data.demand_thresholds.pricing_v1.reservation_reference_source_system : null;
   // Tout l'historique compacté (sinceIso null) : même résultat qu'avant sur l'historique brut,
   // sans relire chaque réservation à chaque export.
-  const events = await loadReservationWindow(supabase, hotel.id, { startDate: start, endDate: end, asOf, sinceIso: null });
+  const events = await loadDemandWindow(supabase, hotel, { startDate: start, endDate: end, asOf, sinceIso: null }, configuredReference);
   if (events.status === "error" || events.status === "truncated") {
     // Avant : une lecture en échec ou tronquée faisait silencieusement retomber sur les photos importées.
     return { error: events.error.message, byDate: new Map(), capacityFor: (_d: string) => null as number | null, origin: "none", capacitySource: "none" };
@@ -197,7 +197,7 @@ async function performanceSummary(supabase: any, hotel: Hotel, url: URL): Promis
     || (typeof params?.demand_thresholds?.pricing_v1?.reservation_reference_source_system === "string"
       ? params.demand_thresholds.pricing_v1.reservation_reference_source_system : null);
   // État courant seulement (since = asOf) : une ligne par réservation qui touche la période.
-  const events = await loadReservationWindow(supabase, hotel.id, { startDate: range.from, endDate: range.to, asOf, sinceIso: asOf });
+  const events = await loadDemandWindow(supabase, hotel, { startDate: range.from, endDate: range.to, asOf, sinceIso: asOf }, configuredReference);
   if (events.status === "error") return fail("Lecture des réservations importées impossible", 400, events.error.message);
   if (events.status === "truncated") return fail(events.error.message, 413);
   const eventRows = events.window.events;
@@ -219,7 +219,7 @@ async function performanceSummary(supabase: any, hotel: Hotel, url: URL): Promis
     asOf, startDate: range.from, endDate: range.to, configuredReference, hotelRoomCount: roomCount, hotelCurrency: hotel.currency,
   });
   const realised = summarizeRealisedHistory(historyResult.rows as any[], { asOf, startDate: range.from, endDate: range.to });
-  const expectedOnTheBooks = await expectedOnTheBooksFor(supabase, hotel.id, asOf, range, performance.referenceSource, { withRestrictions: true });
+  const expectedOnTheBooks = await expectedOnTheBooksFor(supabase, hotel, asOf, range, performance.referenceSource, { withRestrictions: true });
   return json({
     ok: true,
     hotelId: hotel.id,
@@ -232,6 +232,7 @@ async function performanceSummary(supabase: any, hotel: Hotel, url: URL): Promis
     realised,
     budget: compareWithBudget(buildDailyActuals(realised, performance, roomCount), budgetResult.rows as any[], asOf),
     expectedOnTheBooks,
+    screening: events.status === "ok" ? screeningOverview(events.window.screening, performance.referenceSource) : null,
   });
 }
 
@@ -240,10 +241,10 @@ async function performanceSummary(supabase: any, hotel: Hotel, url: URL): Promis
  * s'estiment sur l'année écoulée d'arrivées en plus de la période ; une lecture en échec ou
  * tronquée rend le bloc indisponible sans faire échouer le reste du résumé.
  */
-async function expectedOnTheBooksFor(supabase: any, hotelId: string, asOf: string, range: { from: string; to: string }, referenceSource: string | null, options: { withRestrictions?: boolean } = {}) {
+async function expectedOnTheBooksFor(supabase: any, hotel: Hotel, asOf: string, range: { from: string; to: string }, referenceSource: string | null, options: { withRestrictions?: boolean } = {}) {
   if (range.to < asOf.slice(0, 10)) return { status: "no_future_nights" as const, sourceSystem: null, perimeter: null, result: null };
   const historyStart = new Date(Date.parse(asOf) - 365 * 86_400_000).toISOString().slice(0, 10);
-  const load = await loadReservationWindow(supabase, hotelId, { startDate: historyStart, endDate: range.to, asOf, sinceIso: asOf });
+  const load = await loadDemandWindow(supabase, hotel, { startDate: historyStart, endDate: range.to, asOf, sinceIso: asOf }, referenceSource);
   if (load.status !== "ok") {
     return { status: "unavailable" as const, reason: load.error?.message ?? load.status, sourceSystem: null, perimeter: null, result: null };
   }
@@ -251,7 +252,8 @@ async function expectedOnTheBooksFor(supabase: any, hotelId: string, asOf: strin
   if (!options.withRestrictions || !summary.sourceSystem) return summary;
   // Propositions de restriction (durée de séjour / conditions) sur la même source : propositions
   // à valider, jamais envoyées (docs/RECOMMENDATION_ENGINE.md §12).
-  const own = (load.window.events as any[]).filter((r) => r.source_system === summary.sourceSystem);
+  // Sur les lignes NON triées : ces propositions visent justement les profils que le tri écarte.
+  const own = (load.window.rawEvents as any[]).filter((r) => r.source_system === summary.sourceSystem);
   return { ...summary, restrictionAdvice: adviseStayRestrictions(own, { asOf }) };
 }
 

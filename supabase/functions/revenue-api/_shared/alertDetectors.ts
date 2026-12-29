@@ -56,7 +56,7 @@ export function parseThresholds(raw: unknown): { ok: true; value: AlertThreshold
 }
 
 export type AlertNight = {
-  date: string; past: boolean; capacity: number | null; rooms: number | null; revenue: number | null; pickup7: number | null;
+  date: string; past: boolean; capacity: number | null; rooms: number | null; heldRooms?: number; revenue: number | null; pickup7: number | null;
   lastYearSameLead: { rooms: number } | null; lastYear: { capacity: number } | null;
 };
 export type AlertRateCell = {
@@ -164,8 +164,8 @@ export function detectAlerts(input: AlertInput): DetectionResult {
   const noBook = input.reservationsUnavailable ?? (booked.length ? null : "Carnet ou capacité inconnus sur la période");
   const bookSource = { source: "Carnet de réservations importé (PMS)", data_as_of: input.reservationsAsOf };
 
-  rule("overcapacity", noBook, () => weekly("overcapacity", booked.filter((n) => n.rooms > n.capacity)
-    .map((n) => ({ date: n.date, magnitude: 1, fact: `${nf(n.rooms)} chambres réservées pour ${nf(n.capacity)} vendables` })),
+  rule("overcapacity", noBook, () => weekly("overcapacity", booked.filter((n) => n.rooms + (n.heldRooms ?? 0) > n.capacity)
+    .map((n) => ({ date: n.date, magnitude: 1, fact: `${nf(n.rooms + (n.heldRooms ?? 0))} chambres réservées pour ${nf(n.capacity)} vendables${n.heldRooms ? `, dont ${nf(n.heldRooms)} écartée(s) de la demande` : ""}` })),
   (n, a, b, w) => ({ title: `Surcapacité ${nightsLabel(n, a, b)}`, summary: `Plus de chambres réservées que de chambres vendables. Le ${day(w.date)} : ${w.fact}.`,
     suggested_action: "Vérifier le carnet et les chambres hors service, fermer les ventes et préparer un délogement si l'écart est confirmé.", target_tab: "planning", nature: "observed", floorScore: 80, ...bookSource })));
 

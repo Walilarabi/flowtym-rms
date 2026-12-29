@@ -377,7 +377,8 @@ export function computeExpectedOnTheBooks(rows: ExpectedBookingRow[], options: E
   const asOfMs = ms(options.asOf);
   if (asOfMs === null) throw new Error("asOf must be an ISO timestamp");
   const minExposed = options.minExposed ?? 20;
-  const known = rows.filter((r) => (ms(r.booked_at) ?? Infinity) <= asOfMs);
+  // « screened » : écartée par le tri du carnet (bookingScreening.ts), ni active ni annulée.
+  const known = rows.filter((r) => r.status !== "screened" && (ms(r.booked_at) ?? Infinity) <= asOfMs);
 
   const pooled = curve("Tous canaux", countBuckets(known, asOfMs), minExposed, null);
   const byChannel = new Map<string, ExpectedBookingRow[]>();

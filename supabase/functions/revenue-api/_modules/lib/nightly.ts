@@ -4,7 +4,8 @@
  * réalisé, carnet, remontée et N-1 ; aucun module ne refait ces lectures.
  */
 import { readAllPages, truncatedReadMessage } from "../../_shared/pagedRead.ts";
-import { loadReservationWindow } from "../../_shared/reservationWindow.ts";
+import { loadDemandWindow } from "../../_shared/demandWindow.ts";
+import { heldRooms } from "../../_shared/bookingScreening.ts";
 import { summarizeRealisedHistory, summarizeReservationPerformance } from "../../_shared/importedData.ts";
 import { summarizeExpectedOnTheBooks } from "../../_shared/expectedOnTheBooks.ts";
 import { daysBetween, forecastDemand, shiftDate, type DemandForecast, type HistoryNight, type PickupObservation } from "../../_shared/demandForecast.ts";
@@ -17,6 +18,11 @@ export type NightPosition = {
   capacity: number | null;
   /** Réalisé pour le passé, carnet pour l'avenir. null = inconnu. */
   rooms: number | null;
+  /**
+   * Chambres encore occupées par des réservations écartées de la demande (avenir). `rooms` ne les
+   * compte pas : toute question d'inventaire (reste à vendre, surcapacité, groupe) doit les ajouter.
+   */
+  heldRooms: number;
   revenue: number | null;
   /** Revenu total et coût de distribution : réalisé importé seulement. */
   totalRevenue: number | null;
@@ -71,8 +77,8 @@ export async function loadNightlyPosition(
       .select(HISTORY_COLUMNS).eq("hotel_id", hotel.id).in("source_status", ["real", "imported"]).gte("stay_date", a).lte("stay_date", b).order("stay_date").order("id"), 5000);
     const lastPast = to < today ? to : shiftDate(today, -1);
     const futureFrom = from > today ? from : today;
-    const [reference, pastRows, lyRows, lySnapshots, overrides, load] = await Promise.all([
-      configuredReservationSource(ctx),
+    const reference = await configuredReservationSource(ctx);
+    const [pastRows, lyRows, lySnapshots, overrides, load] = await Promise.all([
       historyRows(from, lastPast),
       wantLy ? historyRows(shiftDate(from, -364), shiftDate(to, -364)) : Promise.resolve([]),
       wantLy && futureFrom <= to ? read("Carnets N-1", () => supabase.from("hotel_historical_demand_snapshots")
@@ -80,7 +86,7 @@ export async function loadNightlyPosition(
         .gte("arrival_date", shiftDate(futureFrom, -364)).lte("arrival_date", shiftDate(to, -364)).order("arrival_date").order("id"), 60_000) : Promise.resolve([]),
       read("Inventaire", () => supabase.from("hotel_inventory_overrides").select("id,stay_date,out_of_order_rooms").eq("hotel_id", hotel.id)
         .gte("stay_date", from).lte("stay_date", to).order("stay_date").order("id"), 60_000),
-      futureFrom <= to ? loadReservationWindow(supabase, hotel.id, { startDate: futureFrom, endDate: to, asOf, sinceIso: new Date(now.getTime() - 32 * 86_400_000).toISOString() }) : Promise.resolve(null),
+      futureFrom <= to ? loadDemandWindow(supabase, hotel, { startDate: futureFrom, endDate: to, asOf, sinceIso: new Date(now.getTime() - 32 * 86_400_000).toISOString() }, reference) : Promise.resolve(null),
     ]);
     if (load && (load.status === "error" || load.status === "truncated")) throw new ReadError(load.error.message);
 
@@ -99,6 +105,8 @@ export async function loadNightlyPosition(
     const current = load ? at(asOf) : null;
     if (current && current.partial) unavailable.push({ field: "carnet", reason: "Aucune source de réservations complète (PMS) : importez l'export PMS et désignez la source de référence." });
     // Une remontée n'existe que si un export a réellement été observé à cette date (48 h de tolérance).
+    const held = heldRooms(load?.status === "ok" ? load.window.screening.excluded : [], current?.referenceSource ?? null);
+    if (load?.status === "ok") unavailable.push(...load.window.screening.unavailable);
     const observedAt = (load?.status === "ok" ? load.window.exports : []).filter((e) => e.sourceSystem === current?.referenceSource).map((e) => Date.parse(e.observedAt));
     const back = (days: number) => {
       const t = now.getTime() - days * 86_400_000;
@@ -112,7 +120,7 @@ export async function loadNightlyPosition(
     }
     let expected = new Map<string, number>();
     if (options.withExpected && current?.referenceSource && futureFrom <= to) {
-      const wide = await loadReservationWindow(supabase, hotel.id, { startDate: shiftDate(today, -365), endDate: to, asOf, sinceIso: asOf });
+      const wide = await loadDemandWindow(supabase, hotel, { startDate: shiftDate(today, -365), endDate: to, asOf, sinceIso: asOf }, reference);
       if (wide.status === "ok") {
         // deno-lint-ignore no-explicit-any
         const x = summarizeExpectedOnTheBooks(wide.window.events as any[], { asOf, startDate: futureFrom, endDate: to, referenceSource: current.referenceSource });
@@ -137,6 +145,7 @@ export async function loadNightlyPosition(
         date, past: isPast,
         capacity: isPast ? p?.availableRoomNights ?? null : hotel.room_count === null ? null : Math.max(0, Number(hotel.room_count) - (ooo.get(date) ?? 0)),
         rooms: isPast ? p?.roomNightsSold ?? null : b?.roomNightsOtb ?? null,
+        heldRooms: isPast ? 0 : held.get(date) ?? 0,
         revenue: isPast ? p?.roomRevenueNet ?? null : b?.roomRevenueNet ?? null,
         totalRevenue: isPast ? num(raw?.total_revenue) : null,
         distributionCost: isPast ? num(raw?.distribution_cost) : null,
