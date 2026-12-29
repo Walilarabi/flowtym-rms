@@ -66,7 +66,7 @@ export function findOpportunities(input: Input, alerts: StoredAlert[]): Opportun
         key: `${kind}:${week}`, kind, rule: kind, score, priority: priorityOf(score), from, to, tab: "ratecalendar", nature: "forecast" as const,
         title: kind === "raise" ? `Demande forte, tarif bas : ${span(from, to, list.length)}` : `Demande faible, tarif élevé : ${span(from, to, list.length)}`,
         reason: kind === "raise"
-          ? `Le ${day(worst.date)}, l'hôtel devrait se remplir avec un tarif sous sa référence. Une hausse est à étudier sur les ${nf(worst.remaining)} chambres libres.`
+          ? `Le ${day(worst.date)}, l'hôtel devrait se remplir avec un tarif sous sa référence. Une hausse est à étudier sur ${worst.remaining === 1 ? "la dernière chambre libre" : `les ${nf(worst.remaining)} chambres libres`}.`
           : `Le ${day(worst.date)}, le remplissage prévu reste bas alors que le tarif dépasse sa référence. Une offre ciblée est à étudier.`,
         figures: [
           { label: "Occupation prévue", value: `${nf(worst.occ)} %` },

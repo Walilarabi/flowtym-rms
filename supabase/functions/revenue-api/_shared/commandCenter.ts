@@ -112,7 +112,7 @@ export function landPeriod(nights: CommandNight[]): PeriodLanding {
     figures: all, realised: total.realised, onTheBooks: total.onTheBooks, toCome: total.toCome,
     low: scenarios ? fromPerformance(scenarios.pessimistic) : null, high: scenarios ? fromPerformance(scenarios.optimistic) : null,
     knownNights: total.knownNights, nights: nights.length,
-    missing: [...(pastMissing ? [`${pastMissing} nuit(s) passée(s) sans réalisé importé`] : []), ...(futureMissing ? [`${futureMissing} nuit(s) à venir sans prévision`] : [])],
+    missing: [...(pastMissing ? [pastMissing === 1 ? "1 nuit passée sans réalisé importé" : `${pastMissing} nuits passées sans réalisé importé`] : []), ...(futureMissing ? [futureMissing === 1 ? "1 nuit à venir sans prévision" : `${futureMissing} nuits à venir sans prévision`] : [])],
   };
 }
 

@@ -44,7 +44,7 @@ async function overview(ctx: HotelContext): Promise<ModuleResult> {
   const { nights, sources, unavailable, stage, modelVersion } = load.value, position = positionOf(nights), landing = stage === "full" && !filtered ? landPeriod(nights) : null;
   const why = (field: string) => unavailable.find((u) => u.field === field)?.reason ?? null;
   const asOf = period.from >= r.today ? sources.reservationsAsOf : period.to < r.today ? sources.historyAsOf ?? sources.reservationsAsOf : sources.reservationsAsOf;
-  const lost = why("carnet") ?? why("réalisé") ?? (position.unknownNights ? `${position.unknownNights} nuit(s) sans donnée` : null);
+  const lost = why("carnet") ?? why("réalisé") ?? (position.unknownNights ? `${position.unknownNights} ${position.unknownNights > 1 ? "nuits" : "nuit"} sans donnée.` : null);
   const occupancyWhy = lost ?? why("occupation") ?? (position.capacity === null ? "Capacité inconnue : renseignez le nombre de chambres."
     : (position.rooms ?? 0) > position.capacity ? "Le carnet dépasse la capacité vendable : vérifiez l'export et les chambres hors service." : null);
   const revenueWhy = lost ?? "Montant non exploitable (base fiscale ou devise) sur au moins une réservation.";
@@ -126,7 +126,7 @@ async function detail(ctx: HotelContext): Promise<ModuleResult> {
       distributionCost: kpi(cost.cost, cost.nature, cost.nature === "observed" ? historyAsOf : asOf, cost.reason, cost.note),
       netRevpar: kpi(net, cost.nature, asOf, filtered ? "Sans objet sous filtre : le RevPAR net se lit sur l'hôtel entier. L'ADR net par canal figure dans la répartition." : cost.reason ?? "RevPAR inconnu sur la période.", cost.note),
       trevpar: kpi(filtered || totalRevenue === null || capacity === null ? null : calculateTrevpar(totalRevenue, capacity), "observed", historyAsOf,
-        filtered ? "Le chiffre d'affaires annexe n'est pas ventilé par typologie, segment ou canal." : open.length ? `Le chiffre d'affaires annexe des ${open.length} nuit(s) à venir n'est pas connu.` : "Chiffre d'affaires total absent sur une partie des nuits réalisées."),
+        filtered ? "Le chiffre d'affaires annexe n'est pas ventilé par typologie, segment ou canal." : open.length ? `Le chiffre d'affaires annexe ${open.length > 1 ? `des ${open.length} nuits` : "de la nuit"} à venir n'est pas connu.` : "Chiffre d'affaires total absent sur une partie des nuits réalisées."),
       goppar: kpi(null, "observed", null, "Les coûts d'exploitation ne sont pas importés dans FLOWTYM."),
       directShare: filter.channel !== null ? kpi(null, "observed", asOf, "Sans objet quand un seul canal est filtré.") : kpi(mixAvailable ? share.pct : null, "observed", asOf, book.reason ?? share.reason, share.note),
       leadTime: kpi(period?.leadTimeDays ?? null, "observed", asOf, period?.leadTimeMissingReason ? "Une réservation active n'a pas de date de réservation dans l'export." : none),
@@ -212,7 +212,7 @@ async function freshness(ctx: HotelContext): Promise<ModuleResult> {
   const months = refs.ok ? refs.budget.months : new Map(), budgeted = months.has(month);
   return ok({ today, sources: [
     { key: "reservations", label: "Export PMS", at: booked, ageHours: age(booked), state: state(age(booked), settings.thresholds.staleReservationsHours), detail: booked ? `Source ${reservation.data.source_system}${configured && configured !== reservation.data.source_system ? `, la référence du carnet est ${configured}` : ""}. Signalé au-delà de ${settings.thresholds.staleReservationsHours} heures.` : "Aucune réservation importée.", tab: "sources" },
-    { key: "history", label: "Historique", at: history.data?.updated_at ?? null, through: history.data?.stay_date ?? null, ageHours: null, state: lag === null ? "missing" : lag > 2 ? "stale" : "fresh", detail: lag === null ? "Aucun réalisé importé." : lag > 1 ? `${lag - 1} nuit(s) récente(s) sans réalisé.` : "Réalisé complet jusqu'à hier.", tab: "sources" },
+    { key: "history", label: "Historique", at: history.data?.updated_at ?? null, through: history.data?.stay_date ?? null, ageHours: null, state: lag === null ? "missing" : lag > 2 ? "stale" : "fresh", detail: lag === null ? "Aucun réalisé importé." : lag > 1 ? lag === 2 ? "1 nuit récente sans réalisé." : `${lag - 1} nuits récentes sans réalisé.` : "Réalisé complet jusqu'à hier.", tab: "sources" },
     { key: "compset", label: "Compset", at: compset, ageHours: age(compset), state: state(age(compset), settings.thresholds.staleCompsetHours), detail: compset ? `Dernier relevé concurrent. Signalé au-delà de ${settings.thresholds.staleCompsetHours} heures.` : "Aucun relevé concurrent.", tab: "compset" },
     { key: "budget", label: "Budget", at: null, ageHours: null, state: budgeted ? "fresh" : "missing", detail: budgeted ? `${refs.ok ? refs.budget.labels.join(" ; ") : ""}. ${months.size === 2 ? "Mois en cours et suivant couverts." : "Mois en cours couvert, mois suivant absent."}` : "Aucun budget pour le mois en cours.", tab: "budgets" },
   ], limits: { reservations: THRESHOLDS.staleReservationsHours.label, compset: THRESHOLDS.staleCompsetHours.label } });

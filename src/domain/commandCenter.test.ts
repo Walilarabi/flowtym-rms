@@ -66,7 +66,7 @@ test("atterrissage : horizon à cheval sur deux mois, nuit sans prévision", () 
   const p = landPeriod(range("2026-12-29", 30));
   assert.equal(p.figures.rooms, 210); assert.equal(p.knownNights, 30);
   const partial = landPeriod([...range("2026-12-29", 5), night("2027-01-03", { p50: null, forecastRevenue: null })]);
-  assert.equal(partial.figures.rooms, null); assert.equal(partial.low, null); assert.match(partial.missing[0], /1 nuit\(s\) à venir sans prévision/);
+  assert.equal(partial.figures.rooms, null); assert.equal(partial.low, null); assert.match(partial.missing[0], /1 nuit à venir sans prévision/);
   assert.equal(landPeriod([]).figures.revenue, null);
 });
 

@@ -117,6 +117,7 @@ export async function loadDistributionSettings(ctx: Ctx): Promise<{ commissions:
     supabase.from("hotel_rate_tax_settings").select("vat_pct").eq("hotel_id", hotel.id).maybeSingle(),
     supabase.from("hotel_parameters_profiles").select("distribution_cost_pct").eq("hotel_id", hotel.id).maybeSingle(),
   ]);
+  if (c.error ?? t.error ?? p.error) throw new LoadError("Lecture des commissions impossible", 500);
   return {
     // deno-lint-ignore no-explicit-any
     commissions: (c.data ?? []).map((x: any) => ({ code: x.channel_code, label: x.label, pct: Number(x.commission_pct), basis: x.commission_basis })),
