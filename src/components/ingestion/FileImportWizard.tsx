@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Download, FileUp, Info, Loader2, ShieldAlert, Sparkles, Upload } from 'lucide-react';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { useAuth } from '../../auth/AuthProvider';
 import { DATASETS, SOURCE_SYSTEMS, type DatasetId } from '../../domain/ingestion/datasets';
 import { readTabularFile, detectSpecializedFormat, type RawTable } from '../../domain/ingestion/tabularReader';
@@ -12,7 +13,7 @@ import { buildImportPreview, issuesToCsv, type ImportPreview, type RowStatus } f
 import { DEFAULT_PARSE_OPTIONS, isBlank, type ParseOptions } from '../../domain/ingestion/valueParsers';
 import { BUILTIN_IMPORT_TEMPLATES, isBuiltinTemplate } from '../../domain/ingestion/builtinTemplates';
 import { FLOWTYM_MODEL_PUBLIC_PATH, pickInitialSheetIndex } from '../../domain/ingestion/flowtymModel';
-import { listImportTemplates, runIngestion, saveImportTemplate, type IngestionHotel, type IngestionRunResult } from '../../services/manualIngestionRepository';
+import { listImportTemplates, revertIngestionJob, runIngestion, saveImportTemplate, type IngestionHotel, type IngestionRunResult } from '../../services/manualIngestionRepository';
 import { buttonPrimary, buttonSecondary, cardClass, inputClass } from '../planning/planningUi';
 import { DATASET_LABEL, downloadText, observedAtFromFileName, toLocalInput } from './ingestionUi';
 
@@ -24,6 +25,22 @@ interface Props {
   onImported: () => void;
   onOpenSpecialized: () => void;
   onShowToast?: (msg: string) => void;
+}
+
+/**
+ * L'écriture se fait par lots : si un lot échoue, les précédents sont annulés pour que l'import soit
+ * « tout ou rien ». Renvoie le message à afficher, y compris quand l'annulation elle-même échoue.
+ */
+async function compensatePartialImport(supabase: SupabaseClient, hotelId: string, runToken: string, message: string): Promise<string> {
+  const { data } = await supabase.from('data_ingestion_jobs').select('id,status').eq('hotel_id', hotelId).eq('metadata->>runToken', runToken).maybeSingle();
+  if (data?.status !== 'partial') return message;
+  const cause = message.replace(/ \d+ enregistrement\(s\) déjà écrits.*$/, '');
+  try {
+    await revertIngestionJob(supabase, data.id, 'Annulation automatique : import interrompu en cours d\'écriture');
+    return `${cause} Les lignes déjà écrites ont été annulées automatiquement : rien n'a été conservé. Vous pouvez relancer l'import.`;
+  } catch {
+    return `${message} L'annulation automatique a échoué.`;
+  }
 }
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -145,27 +162,32 @@ export const FileImportWizard: React.FC<Props> = ({ hotel, canEdit, onImported, 
   const runImport = async () => {
     if (!supabase || !user || !preview || !sheet || !fileName) return;
     setRunning(true); setRunError(null); setProgress({ done: 0, total: preview.records.length });
+    const runToken = crypto.randomUUID();
     try {
       const res = await runIngestion(supabase, {
         hotel, userId: user.id, dataset, sourceSystem, transport: 'file', observedAt: observedAtIso,
         records: preview.records, fileName, templateName: saveTemplate ? templateName : appliedTemplate,
         rowsRead: preview.summary.rowsRead, rowsRejected: preview.summary.rowsRejected, issues: preview.issues,
-        extraMetadata: { sheet: sheet.name, duplicatesInFile: preview.summary.duplicatesInFile, conflictsInFile: preview.summary.conflictsInFile, dateRange: preview.summary.dateRange },
+        extraMetadata: { runToken, sheet: sheet.name, duplicatesInFile: preview.summary.duplicatesInFile, conflictsInFile: preview.summary.conflictsInFile, dateRange: preview.summary.dateRange },
       }, (done, total) => setProgress({ done, total }));
-      if (saveTemplate && templateName.trim()) {
+      setResult(res);
+      setStep('done');
+      onImported();
+      onShowToast?.(res.alreadyImported ? 'Ce contenu avait déjà été importé : rien n\'a été réécrit.' : `${res.inserted} enregistrement(s) importé(s).`);
+      // Le modèle est secondaire : son échec ne doit jamais faire croire à un import échoué.
+      if (saveTemplate && templateName.trim()) try {
         const tpl = templateFromMapping(templateName.trim(), dataset, sourceSystem, sheet.headers, mapping, {
           dateOrder: parse.dateOrder, decimalSeparator: parse.decimalSeparator, defaultStatus: defaultStatus || undefined, revenueBasis,
           wideCompetitorColumns: dataset === 'competitor_rates' ? wideColumns.map((c) => sheet.headers[c]) : undefined,
         });
         await saveImportTemplate(supabase, hotel, user.id, tpl);
         setTemplates(await listImportTemplates(supabase, hotel.id));
+      } catch (e) {
+        onShowToast?.(`Données importées, mais modèle non enregistré : ${e instanceof Error ? e.message : String(e)}`);
       }
-      setResult(res);
-      setStep('done');
-      onImported();
-      onShowToast?.(res.alreadyImported ? 'Ce contenu avait déjà été importé : rien n\'a été réécrit.' : `${res.inserted} enregistrement(s) importé(s).`);
     } catch (e) {
-      setRunError(e instanceof Error ? e.message : String(e));
+      setRunError(await compensatePartialImport(supabase, hotel.id, runToken, e instanceof Error ? e.message : String(e)));
+      onImported();
     } finally {
       setRunning(false);
     }

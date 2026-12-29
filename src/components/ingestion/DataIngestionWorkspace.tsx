@@ -1,15 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { FileSpreadsheet, History, PencilLine, Workflow } from 'lucide-react';
+import { Download, FileSpreadsheet, History, PencilLine, Workflow } from 'lucide-react';
 import type { Hotel } from '../../types';
 import { useAuth } from '../../auth/AuthProvider';
 import { IngestionSchemaMissingError, MANUAL_INGESTION_MIGRATION, loadIngestionHotel, type IngestionHotel } from '../../services/manualIngestionRepository';
 import { HotelDataExcelUploadSection } from '../sources/HotelDataExcelUploadSection';
 import { MANAGER_ROLES, cardClass } from '../planning/planningUi';
 import { FileImportWizard } from './FileImportWizard';
+import { DataExportPanel } from './DataExportPanel';
 import { ManualEntryPanel } from './ManualEntryPanel';
 import { ImportHistoryPanel } from './ImportHistoryPanel';
 
-type Tab = 'file' | 'manual' | 'history' | 'specialized';
+type Tab = 'file' | 'manual' | 'export' | 'history' | 'specialized';
 
 interface Props {
   hotel?: Hotel;
@@ -43,6 +44,7 @@ export const DataIngestionWorkspace: React.FC<Props> = ({ hotel, onShowToast, on
   const tabs: { id: Tab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'file', label: 'Importer un fichier', icon: FileSpreadsheet },
     { id: 'manual', label: 'Saisie manuelle', icon: PencilLine },
+    { id: 'export', label: 'Exporter', icon: Download },
     { id: 'history', label: 'Historique et annulation', icon: History },
     { id: 'specialized', label: 'Imports dédiés Topsys et Lighthouse', icon: Workflow },
   ];
@@ -71,6 +73,7 @@ export const DataIngestionWorkspace: React.FC<Props> = ({ hotel, onShowToast, on
 
       {tab === 'file' && dbHotel && <FileImportWizard hotel={dbHotel} canEdit={canEdit} onImported={() => setRefreshKey((k) => k + 1)} onOpenSpecialized={() => setTab('specialized')} onShowToast={onShowToast} />}
       {tab === 'manual' && dbHotel && <ManualEntryPanel hotel={dbHotel} canEdit={canEdit} onSaved={() => setRefreshKey((k) => k + 1)} onGoToPlanning={onGoToPlanning} onShowToast={onShowToast} />}
+      {tab === 'export' && dbHotel && supabase && <DataExportPanel supabase={supabase} hotel={dbHotel} />}
       {tab === 'history' && dbHotel && <ImportHistoryPanel hotelId={dbHotel.id} canEdit={canEdit} refreshKey={refreshKey} onReverted={() => setRefreshKey((k) => k + 1)} onShowToast={onShowToast} />}
       {tab === 'specialized' && (
         <HotelDataExcelUploadSection

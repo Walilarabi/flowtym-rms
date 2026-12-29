@@ -9,6 +9,7 @@
  *  - deux lignes identiques pour la même clé : la seconde est ignorée (doublon) ;
  *  - deux lignes différentes pour la même clé : les deux sont rejetées (contradiction).
  */
+import { csvCell } from "./exportData";
 import { DATASETS, getField, type DatasetId, type FieldDefinition } from "./datasets";
 import type { ColumnMapping } from "./columnMapping";
 import type { RawSheet } from "./tabularReader";
@@ -560,9 +561,8 @@ export function buildImportPreview(sheet: RawSheet, dataset: DatasetId, mapping:
 
 /** Rapport d'erreurs au format CSV (séparateur « ; », BOM UTF-8 pour Excel FR). */
 export function issuesToCsv(issues: RowIssue[]): string {
-  const esc = (v: unknown) => { const s = v === undefined || v === null ? "" : String(v); return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const header = ["Ligne", "Gravité", "Champ", "Colonne", "Code", "Message", "Valeur lue"];
-  const lines = issues.map((i) => [i.rowNumber ?? "", i.severity === "error" ? "Erreur" : "Avertissement", i.field ?? "", i.column ?? "", i.code, i.message, i.rawValue ?? ""].map(esc).join(";"));
+  const lines = issues.map((i) => [i.rowNumber ?? "", i.severity === "error" ? "Erreur" : "Avertissement", i.field ?? "", i.column ?? "", i.code, i.message, i.rawValue ?? ""].map((v) => csvCell(typeof v === "number" ? v : String(v))).join(";"));
   return "﻿" + [header.join(";"), ...lines].join("\r\n");
 }
 
