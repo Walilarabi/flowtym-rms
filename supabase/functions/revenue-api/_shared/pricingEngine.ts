@@ -20,15 +20,20 @@
  */
 import {
   buildRoomTypeRecommendation,
+  rateBounds,
   type RoomTypeRecommendationResult,
   type RoomTypeSignalKey,
 } from "./roomTypeRecommendationEngine.ts";
 import { calculateLeadDays, calculateMedian, calculatePickupWindow, otbAsOf, type OtbSnapshot } from "./kpi.ts";
 import { buildEventSignals, parseEventSignalConfig, type EventImpactInput, type EventSignalConfig } from "./eventSignal.ts";
 import { calendarContextFor, type SchoolZone } from "./frenchCalendar.ts";
+import { residualForRoomType, type Economics, type ElasticityRange, type ImpactContext } from "./priceImpact.ts";
+import { chooseStrategyPrice, type EffectiveStrategy, type StrategyChoice } from "./pricingStrategy.ts";
 
 /** v3.2 : signal événementiel recalé (jamais baissier), fenêtre d'impact, exclusions datées, contexte calendaire. */
 export const ENGINE_VERSION = "pricing_v3_5_room_type";
+/** Version portée par une cellule seulement quand une stratégie est active ; sans stratégie, rien ne change (docs/PRICING_ENGINE.md §2). */
+export const STRATEGY_ENGINE_VERSION = "pricing_v3_6_strategy";
 export const SIGNAL_KEYS: RoomTypeSignalKey[] = ["occupancy", "pickup", "event", "compset", "market_demand"];
 export type PickupWindowKey = "24h" | "3d" | "7d";
 const PICKUP_WINDOWS: PickupWindowKey[] = ["24h", "3d", "7d"];
@@ -415,7 +420,24 @@ export interface ExpectedOtbInput {
   warnings?: string[];
 }
 
+/** Demande de l'hôtel pour une nuit (loadDemandForecast), utilisée seulement par les objectifs de stratégie. */
+export type NightDemand = { capacity: number; booked: number; unconstrained: number | null; p10: number | null; p50: number | null; p90: number | null };
+export type StrategyPlan = {
+  resolve: (stayDate: string, roomTypeId: string) => EffectiveStrategy | null;
+  demandByDate: Map<string, NightDemand>;
+  elasticity: ElasticityRange;
+  economics: Economics;
+};
+/** Contexte d'impact d'une cellule ; null si la prévision manque. Partagé par le moteur, la simulation et l'essai manuel. */
+export function impactContextFor(plan: Pick<StrategyPlan, "demandByDate" | "elasticity" | "economics">, stayDate: string,
+  cell: { currentRate: number; roomTypeRooms: number | null; roomTypeLeft: number | null }): ImpactContext | null {
+  const night = plan.demandByDate.get(stayDate);
+  const rest = night ? residualForRoomType({ ...night, roomTypeRooms: cell.roomTypeRooms, roomTypeLeft: cell.roomTypeLeft }) : null;
+  return rest ? { currentRate: cell.currentRate, ...rest, elasticity: plan.elasticity, economics: plan.economics } : null;
+}
+
 export type SkipReason =
+  | "current_rate_outside_strategy_bounds"
   | "base_rate_observation_missing_or_unavailable"
   | "stale_base_rate_observation"
   | "current_rate_outside_configured_bounds"
@@ -673,7 +695,7 @@ const SIGNAL_LABELS: Record<RoomTypeSignalKey, string> = {
 // Moteur
 // ---------------------------------------------------------------------------
 
-export function generateRoomTypeRecommendations(input: EngineInput, config: PricingConfig): CellResult[] {
+export function generateRoomTypeRecommendations(input: EngineInput, config: PricingConfig, strategyPlan: StrategyPlan | null = null): CellResult[] {
   const asOfMs = ms(input.asOf);
   if (asOfMs === null) throw new Error("asOf must be an ISO timestamp");
   const allowed = new Set(input.allowedSourceStatuses);
@@ -755,6 +777,17 @@ export function generateRoomTypeRecommendations(input: EngineInput, config: Pric
       const current = rateObs.rate;
       if (current < config.floor || current > config.ceiling) {
         results.push({ stayDate, roomType, status: "skipped", reason: "current_rate_outside_configured_bounds" });
+        continue;
+      }
+      // Stratégie de la cellule : elle ne peut que resserrer les garde-fous de l'hôtel.
+      const strategy = strategyPlan?.resolve(stayDate, roomType.id) ?? null;
+      const floor = Math.max(config.floor, strategy?.params.floor ?? 0);
+      const ceiling = Math.min(config.ceiling, strategy?.params.ceiling ?? Infinity);
+      const maxChangePct = Math.min(config.maxChangePct, strategy?.params.maxChangePct ?? Infinity);
+      const rateAdjustmentsPct = !strategy || strategy.params.intensity === 1 ? config.rateAdjustmentsPct
+        : Object.fromEntries(Object.entries(config.rateAdjustmentsPct).map(([k, v]) => [k, v * strategy.params.intensity])) as PricingConfig["rateAdjustmentsPct"];
+      if (current < floor || current > ceiling) {
+        results.push({ stayDate, roomType, status: "skipped", reason: "current_rate_outside_strategy_bounds" });
         continue;
       }
       const lastDecision = latestKnown(decisionsByCell.get(key) ?? [], (d) => d.decision_at as string, asOfMs);
@@ -1040,10 +1073,7 @@ export function generateRoomTypeRecommendations(input: EngineInput, config: Pric
       const decisionConfig = {
         weights: config.weights,
         thresholds: config.thresholds,
-        rateAdjustmentsPct: config.rateAdjustmentsPct,
-        floor: config.floor,
-        ceiling: config.ceiling,
-        maxChangePct: config.maxChangePct,
+        rateAdjustmentsPct, floor, ceiling, maxChangePct,
         minimumSources: config.minimumSources,
         minimumWeightCoveragePct: config.minimumWeightCoveragePct,
         countIndependentFamilies: config.hardening.independentSources === "families",
@@ -1089,6 +1119,22 @@ export function generateRoomTypeRecommendations(input: EngineInput, config: Pric
           decision = { ...decision, sufficient: false, requestedPct: 0, suggestedBar: current, deltaAmount: 0, deltaPct: 0, strategyCode: "HOLD_CUT_ALREADY_BELOW_MARKET" };
         }
       }
+      // Objectif de la stratégie : dernière étape du même calcul, jamais sur un maintien imposé par les données.
+      let strategyChoice: StrategyChoice | null = null;
+      const engineBar = decision.suggestedBar;
+      if (strategy && decision.sufficient) {
+        const bounds = rateBounds(current, dailyReferenceBar, { floor, ceiling, maxChangePct });
+        const marketWeak = signals.market_demand.value !== null && signals.market_demand.value < config.thresholds.normal;
+        strategyChoice = chooseStrategyPrice({
+          current, base: decision.suggestedBar, lower: bounds.dailyLower, upper: bounds.upper, params: strategy.params, currency: input.currency,
+          cutAllowed: config.hardening.allowCutBelowCompsetMedian || compsetGapPct === null || compsetGapPct <= 0 || marketWeak,
+          impact: impactContextFor(strategyPlan!, stayDate, { currentRate: current, roomTypeRooms: roomCount, roomTypeLeft: roomsRemaining }),
+        });
+        if (strategyChoice.price !== decision.suggestedBar) {
+          const deltaAmount = round(strategyChoice.price - current), deltaPct = round(deltaAmount / current * 100);
+          decision = { ...decision, suggestedBar: strategyChoice.price, deltaAmount, deltaPct, requestedPct: deltaPct };
+        }
+      }
       for (const k of decision.availableSignals) {
         signals[k].contributionPoints = round(config.weights[k] * (signals[k].value as number) / decision.coveredWeight);
       }
@@ -1125,8 +1171,14 @@ export function generateRoomTypeRecommendations(input: EngineInput, config: Pric
           ` insuffisante pour justifier une variation.${missing.length ? ` Manquent : ${missing.map((k) => `${SIGNAL_LABELS[k]} (${signals[k].missingReason})`).join(", ")}.` : ""}`;
       }
 
+      if (strategy) explanation += ` Stratégie « ${strategy.name} » (version ${strategy.version}). ${strategyChoice?.explanation ?? "Objectif non appliqué : le moteur maintient le tarif."}`;
+
       const evidence: Record<string, unknown> = {
-        engineVersion: ENGINE_VERSION,
+        engineVersion: strategy ? STRATEGY_ENGINE_VERSION : ENGINE_VERSION,
+        ...(strategy ? { strategy: {
+          id: strategy.id, name: strategy.name, kind: strategy.kind, version: strategy.version, assignmentId: strategy.assignmentId, selectedBecause: strategy.reason,
+          params: strategy.params, engineBar, choice: strategyChoice, elasticity: strategyPlan!.elasticity, economics: strategyPlan!.economics,
+        } } : {}),
         asOf: input.asOf,
         leadDays,
         roomType: { id: roomType.id, code: roomType.code, name: roomType.name, roomsCount: roomCount },
@@ -1161,7 +1213,7 @@ export function generateRoomTypeRecommendations(input: EngineInput, config: Pric
         totalWeight: decision.totalWeight,
         confidenceIsSourceCoverage: true,
         requestedPct: decision.requestedPct,
-        guardrails: { floor: config.floor, ceiling: config.ceiling, maxChangePct: config.maxChangePct, dailyReferenceBar, dailyCapApplied: decision.dailyCapApplied },
+        guardrails: { floor, ceiling, maxChangePct, dailyReferenceBar, dailyCapApplied: decision.dailyCapApplied },
         rawScore: decision.rawScore,
         effectiveScore: decision.score,
         contributionsSumTo: "rawScore",

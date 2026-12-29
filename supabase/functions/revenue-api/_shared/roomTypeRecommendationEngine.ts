@@ -84,6 +84,20 @@ function roundMoney(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+/** Bornes d'une proposition : plancher, plafond, variation maximale par calcul et sur 24 h. */
+export function rateBounds(currentBar: number, dailyReferenceBar: number | null, config: { floor: number; ceiling: number; maxChangePct: number }) {
+  const maxDelta = currentBar * config.maxChangePct / 100;
+  const lower = Math.max(config.floor, currentBar - maxDelta);
+  const upperWithoutDaily = Math.min(config.ceiling, currentBar + maxDelta);
+  let upper = upperWithoutDaily, dailyLower = lower;
+  if (dailyReferenceBar !== null && Number.isFinite(dailyReferenceBar) && dailyReferenceBar > 0) {
+    // Ne restreint que l'éloignement du tarif d'il y a 24 h ; ne crée jamais de mouvement.
+    upper = Math.min(upper, Math.max(currentBar, dailyReferenceBar * (1 + config.maxChangePct / 100)));
+    dailyLower = Math.max(lower, Math.min(currentBar, dailyReferenceBar * (1 - config.maxChangePct / 100)));
+  }
+  return { lower, dailyLower, upper, upperWithoutDaily };
+}
+
 export function buildRoomTypeRecommendation(
   input: RoomTypeRecommendationInput,
   config: RoomTypeRecommendationConfig,
@@ -149,19 +163,10 @@ export function buildRoomTypeRecommendation(
     sourceCount >= config.minimumSources &&
     confidenceScore >= config.minimumWeightCoveragePct;
   const requestedPct = sufficient && bucket ? config.rateAdjustmentsPct[bucket] : 0;
-  const maxDelta = currentBar * config.maxChangePct / 100;
-  const lower = Math.max(config.floor, currentBar - maxDelta);
-  let upper = Math.min(config.ceiling, currentBar + maxDelta);
-  let dailyLower = lower;
-  const ref = input.dailyReferenceBar;
-  if (ref !== null && ref !== undefined && Number.isFinite(ref) && ref > 0) {
-    // Ne restreint que l'éloignement du tarif d'il y a 24 h ; ne crée jamais de mouvement.
-    upper = Math.min(upper, Math.max(currentBar, ref * (1 + config.maxChangePct / 100)));
-    dailyLower = Math.max(lower, Math.min(currentBar, ref * (1 - config.maxChangePct / 100)));
-  }
+  const { lower, dailyLower, upper, upperWithoutDaily } = rateBounds(currentBar, input.dailyReferenceBar ?? null, config);
   const target = currentBar * (1 + requestedPct / 100);
   const suggestedBar = roundMoney(clamp(target, dailyLower, upper));
-  const withoutDaily = roundMoney(clamp(target, lower, Math.min(config.ceiling, currentBar + maxDelta)));
+  const withoutDaily = roundMoney(clamp(target, lower, upperWithoutDaily));
   const dailyCapApplied = suggestedBar !== withoutDaily;
   const deltaAmount = roundMoney(suggestedBar - currentBar);
   const deltaPct = roundMoney(deltaAmount / currentBar * 100);
