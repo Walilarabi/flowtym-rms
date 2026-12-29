@@ -120,7 +120,7 @@ returns setof public.connector_sync_jobs
 language plpgsql security invoker set search_path = pg_catalog, public, flowtym_private as $$
 declare
   v_org uuid := flowtym_private.require_hotel_manager(p_hotel_id);
-  r public.connector_sync_jobs; c public.connector_circuit_states; v_taken integer := 0;
+  r public.connector_sync_jobs; c public.connector_circuit_states;
 begin
   if p_limit not between 1 and 50 or p_lease_seconds not between 5 and 900 then raise exception 'Paramètres de réservation invalides' using errcode = '22023'; end if;
   -- Exécuteur disparu à la dernière tentative : le job ne peut plus être repris.
@@ -133,9 +133,9 @@ begin
   for r in
     select * from public.connector_sync_jobs j
     where j.hotel_id = p_hotel_id and ((j.status in ('queued','retry_scheduled') and j.next_attempt_at <= now()) or (j.status = 'running' and j.lease_until < now()))
-    order by j.next_attempt_at, j.id for update skip locked
+      and not exists (select 1 from public.connector_circuit_states s where s.hotel_id = j.hotel_id and s.provider = j.provider and s.open_until > now())
+    order by j.next_attempt_at, j.id limit p_limit for update of j skip locked
   loop
-    exit when v_taken >= p_limit;
     select * into c from public.connector_circuit_states s where s.hotel_id = p_hotel_id and s.provider = r.provider for update;
     if found and c.open_until is not null then
       continue when c.open_until > now();
@@ -144,7 +144,6 @@ begin
     end if;
     update public.connector_sync_jobs set status = 'running', attempts = attempts + 1, lease_token = gen_random_uuid(), lease_until = now() + make_interval(secs => p_lease_seconds), updated_at = now()
       where id = r.id returning * into r;
-    v_taken := v_taken + 1;
     return next r;
   end loop;
 end $$;
