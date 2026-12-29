@@ -70,6 +70,7 @@ export interface ReservationEventRow {
   currency?: string | null;
   channel?: string | null;
   segment?: string | null;
+  rate_plan_label?: string | null;
   observed_at: string;
   created_at?: string | null;
 }

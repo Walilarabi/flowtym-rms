@@ -37,7 +37,7 @@ const EMPTY: ReservationWindow = {
   events: [], exports: [], sourceStats: [], counts: { keys: 0, observationsScanned: 0, baseline: 0, changes: 0, exports: 0 },
 };
 
-const RESERVATION_EVENT_COLUMNS = "id,source_system,reservation_key,external_reservation_id,channel_reference,status,booked_at,source_updated_at,cancelled_at,arrival_date,departure_date,rooms_count,room_type_id,room_revenue,revenue_basis,currency,channel,segment,observed_at,created_at";
+const RESERVATION_EVENT_COLUMNS = "id,source_system,reservation_key,external_reservation_id,channel_reference,status,booked_at,source_updated_at,cancelled_at,arrival_date,departure_date,rooms_count,room_type_id,room_revenue,revenue_basis,currency,channel,segment,rate_plan_label,observed_at,created_at";
 
 /** Plafond de la voie de repli : au-delà, refus explicite (la voie normale n'en a pas besoin). */
 export const FALLBACK_MAX_OBSERVATIONS = 300_000;
@@ -56,7 +56,7 @@ function isMissing(error: { code?: string; message?: string } | null, kind: "fun
 
 const CONTENT_FIELDS = [
   "external_reservation_id", "channel_reference", "status", "booked_at", "source_updated_at", "cancelled_at",
-  "arrival_date", "departure_date", "rooms_count", "room_type_id", "room_revenue", "revenue_basis", "currency", "channel", "segment",
+  "arrival_date", "departure_date", "rooms_count", "room_type_id", "room_revenue", "revenue_basis", "currency", "channel", "segment", "rate_plan_label",
 ] as const;
 
 function normalizedContent(e: ReservationEventRow): string {

@@ -182,6 +182,59 @@ le 21/12, 21 chambres réelles occupées au PMS (+ 24 lignes fictives au rôle i
 207 actives et 33,8 attendues sur D-EDGE. Sans référence de réservation dans ce PDF, le
 rapprochement réservation par réservation reste à faire.
 
+## 7. Version 2 : profils, fenêtre récente et filtre unique (29/12/2026)
+
+Consigne de l'exploitant (29/12/2026) : ne pas compter les annulations des réservations « visa ».
+La v2 remplace la v1 dans `summarizeExpectedOnTheBooks`, donc dans la page Rapports, la position nuit
+par nuit et le garde-fou du moteur tarifaire. Les chiffres du §3 sont ceux de la v1, conservés pour contrôle.
+
+### 7.1 Ce que montre un an d'export réel
+
+- Le **canal seul ne suffit pas** : chez les mêmes intermédiaires, le tarif flexible s'annule presque
+  toujours et le tarif non remboursable presque jamais. La durée de 7 nuits reste un marqueur fort.
+- Le phénomène **change d'échelle en cours d'année** : une moyenne annuelle le sous-estime.
+- La **nationalité n'est pas un critère** : pays souvent vide, et une part des réservations étiquetées
+  Chine ou Hong Kong est honorée. Nom, pays et langue ne sont lus nulle part.
+
+### 7.2 Règles
+
+- `estimateProfileSurvival` : risque d'annulation par conditions × canal × durée et par délai, mesuré sur
+  30 jours calendaires, ramené vers le niveau parent quand le profil est petit.
+- `unreliableBookingFilter` : **seul** filtre à utiliser pour un pickup, un taux d'annulation ou une alerte.
+  Profil écarté si la borne basse (Wilson 95 %) de son taux d'annulation atteint 70 % sur 90 jours
+  d'arrivées, avec au moins 20 réservations. Il écarte tout le profil, annulé ou non : retirer les seules
+  annulées gonflerait la demande de celles qui vont l'être.
+- Écarter d'un indicateur n'est pas supprimer : ces réservations restent dans le carnet brut et comptent
+  dans le carnet attendu à hauteur de leur probabilité.
+- Migration `20261229190000` : transmet le plan tarifaire. Sans elle, les conditions sont inconnues et le
+  calcul se fait par canal × durée.
+
+### 7.3 Rejeu à l'aveugle (`scripts/calibration/replayExpected.ts`)
+
+Réglages (30 jours, poids 0,5, seuil 70 %) choisis sur mars-septembre, puis figés. Test : octobre-décembre.
+Réserve : les agrégats de l'année entière avaient été vus avant ce découpage, et le plan tarifaire comme
+critère vient de cette lecture ; le test n'est donc pas parfaitement vierge.
+
+| Biais du carnet attendu, test | Brut | v1 | v2 |
+|---|---:|---:|---:|
+| J-3 | +46 % | +17 % | +10 % |
+| J-7 | +422 % | +102 % | +46 % |
+| J-14 | +877 % | +166 % | +68 % |
+| J-30 | +1 140 % | +195 % | +55 % |
+
+- À J-1, la v2 n'apporte rien : erreur moyenne légèrement supérieure au carnet brut.
+- Sur mars-septembre, biais J-7 de +8 %, mais −41 % à J-60 (les annulations rapides après réservation y
+  sont surestimées).
+- **Critère du protocole (biais J-7 dans ± 15 %) non tenu sur la période de test.** La v2 est retenue parce
+  qu'elle réduit l'erreur de moitié environ entre J-7 et J-60, pas parce qu'elle est calibrée. Le moteur reste
+  déclaré non calibré et n'utilise le carnet attendu que pour retenir une décision, jamais pour l'amplifier.
+- Filtre, test : 5,2 % des réservations honorées sont écartées à tort (1,2 % sur mars-septembre).
+- La prévision v1 consignée au §3 pour le 20-24/12 s'est révélée **quatre à quinze fois trop haute** pour les
+  réservations alors au carnet.
+
+Limites : une seule année ; D-EDGE seulement ; une réservation modifiée est lue dans son état actuel ;
+aucun rejeu des décisions tarifaires possible sans historique des tarifs publiés.
+
 ## 6. Tests
 
 `src/domain/expectedOnTheBooks.test.ts` (8 tests, jeu fictif) : survie par tranche, censure des
