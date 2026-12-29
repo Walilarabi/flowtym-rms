@@ -60,7 +60,7 @@ export const PositionPanel: React.FC<{ data: Overview; stale: boolean; forecastP
                 <td className="px-2 py-2.5 text-right align-top text-base font-semibold text-slate-900 dark:text-white">{known ? <span className="whitespace-nowrap">{text(r.id, k.value)}</span> : <span title={k?.reason ?? ''} className="text-sm font-medium text-slate-500 dark:text-slate-400">Indisponible<span className="sr-only"> : {k?.reason}</span></span>}</td>
                 {hasFuture && !o.filtered && <td className="hidden px-2 py-2.5 text-right align-top text-slate-700 sm:table-cell dark:text-slate-300">{land ? text(r.id, land.figures[r.field]) : forecastPending ? <Skeleton className="ml-auto h-5 w-20" /> : text(r.id, null)}</td>}
                 <td className="py-2.5 pl-2 pr-5 text-right align-top sm:pr-6">{wait ? <Skeleton className="ml-auto h-5 w-20" /> : <><span className={cx('font-semibold', deltaTone(d, c.key === 'forecast' ? null : true))}>{signedPct(d)}</span>
-                  {d !== null && <span className="block text-xs text-slate-500 dark:text-slate-400"><span className={cx('whitespace-nowrap', all && !onLanding && 'hidden sm:inline')}>{text(r.id, c.current[r.field])} </span><span className="whitespace-nowrap">contre {text(r.id, c.reference[r.field])}</span></span>}</>}</td>
+                  {d !== null && <span className="block text-xs text-slate-500 dark:text-slate-400"><span className={cx('whitespace-nowrap', all && !onLanding && 'hidden sm:inline')}>{text(r.id, c.current[r.field])}</span>{' '}<span className="whitespace-nowrap">contre {text(r.id, c.reference[r.field])}</span></span>}</>}</td>
               </tr>); })}</tbody>
           </table>
         </div>
