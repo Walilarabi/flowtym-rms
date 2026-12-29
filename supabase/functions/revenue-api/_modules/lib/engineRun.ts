@@ -6,6 +6,7 @@
 // deno-lint-ignore-file no-explicit-any
 import {
   generateRoomTypeRecommendations, parsePricingConfig, type CellResult, type EngineInput, type PricingConfig, type StrategyPlan,
+  MARKET_DEMAND_REFERENCE_DAYS,
 } from "../../_shared/pricingEngine.ts";
 import { schoolZoneForCity } from "../../_shared/frenchCalendar.ts";
 import { normalizeCountry } from "../../_shared/eventSuggestion.ts";
@@ -91,6 +92,9 @@ export async function runPricingEngine(
   // Photos de carnet nécessaires au pickup J-7 : 7 jours + tolérance de fraîcheur.
   const oldestSnapshot = new Date(Date.parse(asOf) - (7 * 24 + config.maxPickupSnapshotAgeHours) * 3600000).toISOString();
   const compset = config.compset, marketDemand = config.marketDemand;
+  // L'indice de demande se lit par rapport aux nuits voisines : on les charge aussi.
+  const shiftDay = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+  const marketFrom = shiftDay(start, -MARKET_DEMAND_REFERENCE_DAYS), marketTo = shiftDay(end, MARKET_DEMAND_REFERENCE_DAYS);
   const compRatesPromise = compset
     ? pagedQuery(() => supabase.from("lighthouse_rate_observations")
         .select("id,stay_date,competitor_id,rate_amount,availability_status,observed_at,source_status")
@@ -106,7 +110,7 @@ export async function runPricingEngine(
         .select("id,stay_date,observed_at,source_channel,los_nights,guests_count,market_median_rate,demand_index,demand_index_raw,demand_index_scale,demand_evolution_1d,demand_evolution_3d,demand_evolution_7d,hotel_lowest_rate,hotel_availability_status,compset_average,compset_min,compset_max,market_rank,market_rank_total,total_available_hotels,total_sold_out_hotels,source_status,source_hash")
         .eq("hotel_id",hotelId).eq("source_channel",marketDemand.sourceChannel)
         .eq("los_nights",marketDemand.los).eq("guests_count",marketDemand.guests)
-        .in("source_status",["live","imported"]).gte("stay_date",start).lte("stay_date",end)
+        .in("source_status",["live","imported"]).gte("stay_date",marketFrom).lte("stay_date",marketTo)
         .order("observed_at",{ascending:false}).order("id"), ENGINE_SOURCE_MAX_ROWS)
     : Promise.resolve({data:[],error:null});
 
@@ -184,7 +188,7 @@ export async function runPricingEngine(
     config.marketDemand
       ? pagedQuery(() => supabase.from("hotel_market_demand_observations")
           .select("id,stay_date,observed_at,source_system,demand_index,demand_level,market_occupancy_pct")
-          .eq("hotel_id",hotelId).gte("stay_date",start).lte("stay_date",end).lte("observed_at",asOf)
+          .eq("hotel_id",hotelId).gte("stay_date",marketFrom).lte("stay_date",marketTo).lte("observed_at",asOf)
           .order("observed_at",{ascending:false}).order("id"), IMPORTED_SOURCE_MAX_ROWS)
       : Promise.resolve({data:[],error:null}),
   ]);
@@ -243,7 +247,7 @@ export async function runPricingEngine(
     importedCompetitorRates: manualComp
       ? { used: manualComp.rows.length, unspecifiedDimensions: manualComp.unspecifiedDimensions, excluded: manualComp.excluded }
       : null,
-    importedMarketDemand: config.marketDemand ? { used: manualMarket.rows.length, withoutIndexIgnored: manualMarket.withoutIndex } : null,
+    importedMarketDemand: config.marketDemand ? { used: manualMarket.rows.filter((r) => r.stay_date >= start && r.stay_date <= end).length, withoutIndexIgnored: manualMarket.withoutIndex } : null,
     expectedOnTheBooks: expectedSummary
       ? { status: expectedSummary.status, sourceSystem: expectedSummary.sourceSystem, perimeter: expectedSummary.perimeter,
           reason: (expectedSummary as { reason?: string }).reason ?? null, warnings: expectedSummary.result?.warnings ?? [] }

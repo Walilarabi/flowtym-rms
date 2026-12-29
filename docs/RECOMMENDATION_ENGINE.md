@@ -1,10 +1,10 @@
 # FLOWTYM RMS — Moteur de recommandation tarifaire
 
-Version : `pricing_v3_5_room_type` (12/12/2026) : durcissement après revue critique et tests par propriétés (§0 et §11), carnet attendu en garde-fou, propositions de restriction de séjour (§12), protocole de calibration (§13), démarrage sans historique (§14). **Toujours validé sur données synthétiques seulement : plus solide, pas plus juste.**
+Version : `pricing_v3_7_room_type` (29/12/2026, lecture de la demande marché et règle de baisse, voir la dernière section), sur la base de `pricing_v3_5_room_type` (12/12/2026) : durcissement après revue critique et tests par propriétés (§0 et §11), carnet attendu en garde-fou, propositions de restriction de séjour (§12), protocole de calibration (§13), démarrage sans historique (§14). **Toujours validé sur données synthétiques seulement : plus solide, pas plus juste.**
 Précédente : `pricing_v3_4_room_type` (11/12/2026) : un carnet supérieur à la capacité de la typologie ou de l'hôtel est un conflit d'inventaire (maintien, motif `otb_exceeds_capacity`), constaté sur l'export D-EDGE réel (`REAL_EXPORTS_VALIDATION.md`). Précédente : `pricing_v3_3_room_type` (11/12/2026) : garde de hiérarchie entre typologies (§5, point 7). Précédente : `pricing_v3_2_room_type` (11/12/2026) : signal événement revu, voir `EVENT_INTELLIGENCE.md` §4 (un événement ne baisse jamais la demande, fenêtre d'impact, exclusions, veille périmée) et contexte calendrier officiel en preuve, de poids 0. Précédente : `pricing_v3_1_room_type`, qui remplaçait `pricing_v3_room_type` (ajout du repli « hôtel entier » et des données importées, voir `IMPORTED_DATA_IN_ENGINE.md`), lui-même successeur de `pricing_v2_room_type`.
 Code : `supabase/functions/revenue-api/_shared/pricingEngine.ts` (moteur pur) et `roomTypeRecommendationEngine.ts` (score et garde-fous), appelés par la route `POST /hotels/{id}/recommendations-v2-generate` de l'Edge Function `revenue-api`.
 Indicateurs utilisés : `docs/KPI_DICTIONARY.md`.
-Stratégies tarifaires (objectif, garde-fous) : même moteur, version `pricing_v3_6_strategy` sur les seules cellules où une stratégie est active ; voir `PRICING_ENGINE.md`.
+Stratégies tarifaires (objectif, garde-fous) : même moteur, version `pricing_v3_7_strategy` sur les seules cellules où une stratégie est active ; voir `PRICING_ENGINE.md`.
 
 ## 0. Revue critique du 12/12/2026 : ce qui était faux, ce qui reste hypothèse
 
@@ -15,7 +15,7 @@ Revue menée comme un revenue manager senior et un ingénieur sceptique, sur le 
 | 1 | `minimum_sources = 2` satisfait par occupation + pickup, qui viennent **du même carnet** | faux | un carnet erroné (doublons, fantômes) se « confirme » lui-même et suffit à bouger le prix | `minimum_sources` compte des **familles** indépendantes (carnet, concurrence, marché, événements) ; ancienne règle disponible par `independent_sources_rule: "signals"` |
 | 2 | Une source qui disparaît renormalise les poids : la proposition peut devenir **plus forte** quand on sait moins (occupation 90 + concurrence 20 → normal ; concurrence périmée → exceptionnel) | faux | hausse maximale déclenchée par une panne Lighthouse | score effectif = 50 + (score − 50) × couverture effective (`score_shrinkage: "coverage"`) ; propriété P6 : une source absente pèse exactement comme une source neutre |
 | 3 | La « variation maximale journalière » ne bornait que chaque calcul : deux calculs validés dans la journée = deux variations maximales | faux | dérive non voulue (+30 % en un jour pour un plafond de 15 %) | borne supplémentaire par rapport au tarif observé il y a 24 h, sans jamais forcer un retour (P5) |
-| 4 | Occupation basse ⇒ baisse, même quand l'hôtel est **déjà sous la médiane concurrente** | faux (au regard du constat réel : 47 % d'occupation, déjà ~21 % sous le marché) | baisse sans preuve qu'elle remplira | pas de baisse sous la médiane concurrente sans source externe montrant un marché faible ; maintien `HOLD_CUT_ALREADY_BELOW_MARKET` expliqué (P15) ; levable par `allow_cut_below_compset_median: true` |
+| 4 | Occupation basse ⇒ baisse, même quand l'hôtel est **déjà sous la médiane concurrente** | faux (au regard du constat réel : 47 % d'occupation, déjà ~21 % sous le marché) | baisse sans preuve qu'elle remplira | jamais de baisse sous la médiane concurrente (v3.7) ; maintien `HOLD_CUT_ALREADY_BELOW_MARKET` expliqué (P15) ; levable par `allow_cut_below_compset_median: true` |
 | 5 | Carnet brut gonflé de réservations qui ne viendront pas (vague « visas ») sous la capacité : lu comme une demande forte | faux | hausse et pickup haussier injustifiés, puis pickup très négatif à J-3 quand elles s'annulent | garde-fou carnet attendu (§11.2, P12-P14) |
 | 6 | Garde-fou carnet attendu, première version : ramener le pickup vers 50 pouvait, par agrégation, transformer un maintien en **baisse** | faux (trouvé par P12 avant livraison) | baisse créée par un garde-fou censé rendre prudent | décision gardée = la moins éloignée du tarif actuel entre lecture brute et lecture attendue ; sens opposés ⇒ maintien `HOLD_PHANTOM_BOOKINGS` |
 | 7 | Délai calculé sur la date UTC | faux | entre 0 h et 1 h (2 h l'été) à Paris, J-2 lu J-1 : seuils et courbe décalés | délai en jour local de l'hôtel (`hotels.timezone`) (P17) |
@@ -80,7 +80,7 @@ Un signal absent, périmé ou incohérent vaut **inconnu** (`null`) avec une rai
 2 bis. Score effectif = 50 + (score brut − 50) × couverture effective (v3.5, `score_shrinkage`). C'est lui qui fixe le palier.
 3. Suffisant si : aucune incohérence d'inventaire, au moins `minimum_sources` **familles indépendantes** (v3.5) et couverture ≥ `minimum_weight_coverage_pct`. Sinon **MAINTENIR** (tarif inchangé) avec la liste des sources manquantes et le décompte des familles.
 4. Palier : faible / normal / élevé / exceptionnel selon `thresholds` ; variation demandée = `rate_adjustments_pct` du palier.
-5. Garde-fous : variation bornée par `max_daily_rate_change_pct` par rapport au tarif actuel **et** au tarif observé il y a 24 h (v3.5), tarif borné par plancher et plafond ; l'explication signale quand la borne a rogné la variation. Puis : pas de baisse sous la médiane concurrente sans marché faible (§11.3), garde-fou carnet attendu (§11.2).
+5. Garde-fous : variation bornée par `max_daily_rate_change_pct` par rapport au tarif actuel **et** au tarif observé il y a 24 h (v3.5), tarif borné par plancher et plafond ; l'explication signale quand la borne a rogné la variation. Puis : pas de baisse sous la médiane concurrente (§11.3), garde-fou carnet attendu (§11.2).
 7. **Hiérarchie des typologies** (depuis `pricing_v3_3_room_type`) : pour une même nuitée, si une typologie moins chère aujourd'hui recevait une proposition supérieure ou égale à celle d'une typologie plus chère (ex. Standard 100 → 130 EUR quand la Supérieure 120 → 120 EUR), les deux propositions en conflit qui changent le tarif sont ramenées au tarif actuel (`strategyCode: HOLD_ROOM_TYPE_ORDER`), avec l'explication « MAINTENIR : … inverserait la hiérarchie … arbitrage du revenue manager requis » et la preuve `evidence.roomTypeOrder` (proposition avant garde, typologie en conflit). Le moteur ne recalcule pas un tarif « compatible » : il n'a pas d'élasticité pour choisir lequel bouger. Test : scénario 23 de `src/domain/mandatoryScenarios.test.ts`.
 6. Blocages : somme des capacités des typologies ≠ capacité de l'hôtel, ou écart entre inventaire PMS et carnet supérieur à `inventory_reservation_tolerance_rooms` (1 par défaut) ⇒ statut `conflicted`, aucune variation.
 
@@ -184,7 +184,8 @@ L'Edge Function fonctionne avec ou sans cette migration (avant : cellules signal
 | `independent_sources_rule` | `families` : `minimum_sources` compte des familles (carnet = occupation + pickup) ; `signals` : ancienne règle | `families` |
 | `score_shrinkage` | `coverage` : écart du score à 50 réduit au prorata de la couverture ; `none` : ancien calcul | `coverage` |
 | `expected_otb_guard` | utiliser le carnet attendu comme garde-fou quand il est disponible | `true` |
-| `allow_cut_below_compset_median` | autoriser une baisse quand le tarif est déjà sous la médiane concurrente sans marché faible | `false` |
+| `allow_cut_below_compset_median` | autoriser une baisse quand le tarif est déjà sous la médiane concurrente | `false` |
+| `market_demand_reading` (v3.7) | `relative` : indice de demande lu par rapport aux nuits voisines du même relevé ; `absolute` : ancien calcul | `relative` |
 | `calibration` | `{ calibrated_at, protocol_version, dataset_label }` : déclaration de calibration (§13) ; absente = `cold_start` | absente |
 | `occupancy_pace_curve_source` | `hotel_assumption` ou `calibrated_on_history` | non déclarée (= hypothèse) |
 
@@ -207,12 +208,11 @@ Inchangé : un carnet brut **au-dessus de la capacité** reste un conflit de don
 
 ### 11.3 Pas de baisse « par réflexe »
 
-Quand la proposition est une baisse, que la médiane concurrente est **au-dessus** du tarif de la typologie de référence, et que la demande marché n'est pas mesurée sous le seuil « normal » (inconnue ou plus haute) : maintien, avec l'explication « Rien ne prouve qu'une baisse remplirait l'hôtel : vérifier visibilité, distribution, conditions et restrictions avant de toucher au prix ». Une baisse reste possible au-dessus du marché, ou quand une source externe montre un marché faible (P15). Ce n'est pas une règle de « suivi » des concurrents : le moteur ne s'aligne jamais sur eux, il refuse seulement de baisser sans preuve.
+Quand la proposition est une baisse, que la médiane concurrente est **au-dessus** du tarif de la typologie de référence : maintien, quelle que soit la demande marché (v3.7), avec l'explication « Rien ne prouve qu'une baisse remplirait l'hôtel : vérifier visibilité, distribution, conditions et restrictions avant de toucher au prix ». Une baisse reste possible au-dessus du marché, ou si l'hôtel lève la règle (P15). Ce n'est pas une règle de « suivi » des concurrents : le moteur ne s'aligne jamais sur eux, il refuse seulement de baisser sans preuve.
 
 ### 11.4 Ce qui reste fragile après v3.5
 
 - La fiabilité r est une moyenne par nuit, appliquée uniformément aux typologies.
-- Le seuil « marché faible » réutilise le seuil `normal` du score : non calibré.
 - Le signal concurrence reste auto-référent (#10) : la seule protection est l'avertissement de paramétrage et la zone neutre.
 
 ## 12. Propositions de restriction de séjour (brief §7.2)
@@ -281,7 +281,7 @@ Stratégie de démarrage (ce qui est implémenté, pas une promesse) :
 
 1. Sans courbe de montée en charge, l'occupation n'est lue qu'à J-7 ou moins ; au-delà, seuls les signaux externes (concurrence, marché, événements validés) et le pickup comparé à zéro parlent, et deux familles indépendantes sont exigées.
 2. Une source manquante pèse comme neutre et fait baisser la couverture ; sous le minimum, maintien expliqué.
-3. Pas de baisse sous le marché sans marché faible ; variation journalière bornée ; hiérarchie des typologies préservée.
+3. Pas de baisse sous le marché ; variation journalière bornée ; hiérarchie des typologies préservée.
 4. Dès qu'une liste de réservations avec séjours passés existe, la courbe se mesure (§13) : c'est le premier pas pour sortir de `cold_start`.
 
 Ce que l'interface doit encore faire : afficher `knowledge.unknowns` dans le lecteur de recommandation du Decision Center (non fait dans ce lot).
@@ -290,10 +290,10 @@ Ce que l'interface doit encore faire : afficher `knowledge.unknowns` dans le lec
 
 Essai local du moteur `pricing_v3_5`, en observation, sur 83 nuits : tarif le plus bas affiché et concurrence de l'export Lighthouse (Booking.com, 1 nuit, 2 personnes), occupation du planning du PMS sans les réservations douteuses, courbe de montée en charge tirée de l'année précédente. Poids, seuils, plancher et plafond étaient des **hypothèses**, pas les réglages de l'hôtel. Aucun chiffre commercial n'est repris ici. Statut : modèle implémenté, non calibré, non validé statistiquement.
 
-Trois faiblesses constatées :
+Trois faiblesses constatées avec `pricing_v3_5`, et leur correction dans `pricing_v3_7` :
 
-1. **L'indice de demande Lighthouse est lu comme une échelle centrée sur 50.** Sur les 61 nuits où il est fourni, sa médiane est de 27 et 4 nuits seulement atteignent 45 (seuil `normal` de l'essai). Il tire donc le score vers le bas presque chaque nuit d'hiver.
-2. **Le garde-fou `allow_cut_below_compset_median = false` devient inopérant** pour la même raison : le marché est déclaré « faible » presque toutes les nuits, donc les baisses passent alors que l'hôtel est déjà sous la médiane concurrente.
-3. **L'indice s'arrête à 60 jours.** Au-delà, un signal qui tirait vers le bas disparaît et le score remonte sans raison commerciale : la première nuit sans indice a produit une hausse qui n'est qu'un effet de bord.
+1. **L'indice de demande Lighthouse était lu comme une échelle centrée sur 50.** Sur les 61 nuits où il est fourni, sa médiane est de 27. Il tirait le score vers le bas presque chaque nuit d'hiver. Il est maintenant comparé à la médiane des nuits voisines du même relevé (14 jours avant et après, 10 nuits au moins, même source) : 50 veut dire « demande habituelle à cette période ». Sans assez de nuits voisines, lecture brute, déclarée dans la preuve (`mode: "absolute"`).
+2. **La règle « pas de baisse sous la médiane » ne jouait plus.** Elle prévoyait une exception quand le marché est faible, et le marché était déclaré faible presque toutes les nuits. L'exception est supprimée : avec `allow_cut_below_compset_median = false`, aucune baisse ne sort sous la médiane.
+3. **L'indice s'arrête à 60 jours.** Sa disparition faisait remonter le score. L'effet est réduit par la correction 1, puisque l'indice est neutre en moyenne ; il n'est pas annulé.
 
-Piste, non implémentée : un point neutre de l'indice propre à l'hôtel et à la saison, estimé sur plusieurs relevés. Le prendre sur le même export reviendrait à régler le moteur sur la donnée qu'il juge.
+Limites : la lecture relative ne dit pas si toute la période est faible ou forte, seulement si une nuit se distingue de ses voisines. La fenêtre et le minimum de nuits sont des choix, pas des valeurs calibrées. Une vraie référence par saison et par délai demandera des relevés conservés sur un an.

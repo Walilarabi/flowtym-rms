@@ -7,8 +7,8 @@ Code : `_shared/pricingStrategy.ts` (stratégies), `_shared/priceImpact.ts` (eff
 
 `generateRoomTypeRecommendations(entrée, configuration, plan de stratégies | null)`.
 
-- Sans stratégie sur la cellule : même calcul, même résultat, version `pricing_v3_5_room_type`.
-- Avec stratégie : version `pricing_v3_6_strategy`, et la preuve contient `strategy` (identifiant, version, raison du choix, prix étudiés).
+- Sans stratégie sur la cellule : même calcul, même résultat, version `pricing_v3_7_room_type`.
+- Avec stratégie : version `pricing_v3_7_strategy`, et la preuve contient `strategy` (identifiant, version, raison du choix, prix étudiés).
 
 Ordre, par nuit et typologie :
 

@@ -1,5 +1,5 @@
 /**
- * Tests par propriétés du moteur tarifaire (pricing_v3_5_room_type).
+ * Tests par propriétés du moteur tarifaire (pricing_v3_7_room_type).
  *
  * Jeu entièrement synthétique, généré par un pseudo-aléatoire à graine fixe (reproductible) :
  * aucune donnée hôtelière réelle. Ces tests vérifient des invariants de conception (monotonie,
@@ -370,7 +370,7 @@ test("P14 carnet attendu calculé sur une autre source que le carnet lu : non ap
 
 // ------------------------------------------------------------------ baisse « par réflexe »
 
-test("P15 occupation faible mais tarif déjà sous le marché : pas de baisse sans marché faible", () => {
+test("P15 occupation faible mais tarif déjà sous le marché : jamais de baisse, même marché faible", () => {
   const ctx: Ctx = { ...randomCtx(rng(1515)), weights: { occupancy: 50, pickup: 20, event: 0, compset: 20, market_demand: 10 },
     adjustments: { low: -8, normal: 0, high: 5, exceptional: 10 }, paceCurve: true, compsetMedian: 128, marketIndex: null,
     eventScore: null, pickupRooms: 0, current: 100, minimumSources: 2, maxChangePct: 15 };
@@ -380,7 +380,7 @@ test("P15 occupation faible mais tarif déjà sous le marché : pas de baisse sa
   assert.equal(held.decision.strategyCode, "HOLD_CUT_ALREADY_BELOW_MARKET");
   assert.match(held.explanation, /Rien ne prouve qu'une baisse remplirait l'hôtel/);
   const weakMarket = run({ ...ctx, marketIndex: 10 }, 3);
-  assert.ok(weakMarket.decision.deltaAmount < 0, "marché faible attesté : la baisse reste possible");
+  assert.equal(weakMarket.decision.strategyCode, "HOLD_CUT_ALREADY_BELOW_MARKET", "v3.7 : un marché faible ne lève plus la règle");
   const aboveMarket = run({ ...ctx, compsetMedian: 90 }, 3);
   assert.ok(aboveMarket.decision.deltaAmount < 0, "au-dessus du marché : la baisse reste possible");
   const allowed = run(ctx, 3, {}, { allow_cut_below_compset_median: true });
