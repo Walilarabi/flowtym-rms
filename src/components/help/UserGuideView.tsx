@@ -32,9 +32,9 @@ const STEPS: Array<{ title: string; screen: string; body: React.ReactNode }> = [
     ),
   },
   {
-    title: '3. Chaque matin : le Flowboard',
-    screen: 'Flowboard',
-    body: <p>Le Flowboard rassemble les dates à surveiller (pickup inhabituel, écart concurrentiel, risque de sous-performance), les recommandations en attente, l'écart au budget et la fraîcheur de chaque source. Une source en retard est signalée en clair : ne décidez pas sur une donnée périmée.</p>,
+    title: '3. Chaque matin : le Centre de commande',
+    screen: 'Centre de commande · Alertes · Revenue Meeting',
+    body: <p>Il répond à trois questions : où en est l'hôtel, ce qui a changé, quoi faire aujourd'hui. La colonne « À traiter aujourd'hui » mène à l'écran concerné, sur la bonne période. La ligne du haut donne la date de chaque source : ne décidez pas sur une donnée périmée. Les alertes et la réunion hebdomadaire se préparent à partir des mêmes chiffres.</p>,
   },
   {
     title: '4. Décider',
@@ -57,11 +57,16 @@ const STEPS: Array<{ title: string; screen: string; body: React.ReactNode }> = [
     screen: 'Analyse du marché · Veille Événementielle · Prévisions',
     body: <p>Un événement ne compte dans le moteur qu'une fois validé avec une source vérifiable (les liens issus d'une IA générative sont refusés). Les vacances scolaires et jours fériés viennent du calendrier officiel. Les prévisions ne descendent jamais sous ce qui est déjà réservé.</p>,
   },
+  {
+    title: '7. Groupes, prévision et budget',
+    screen: 'Groupes & déplacement · Prévision 365 jours · Budget & atterrissage',
+    body: <p>Un groupe s'accepte sur ce qu'il rapporte une fois déduits les clients qu'il empêche de loger. La prévision donne une fourchette, pas une promesse. Le budget approuvé ne se modifie plus : créez une reprévision.</p>,
+  },
 ];
 
 export const UserGuideView: React.FC = () => (
   <div className="mx-auto max-w-4xl space-y-5 pb-24">
-    <PageHeader eyebrow="Aide" title="Guide d'utilisation" description="Mise en route en six étapes. FLOWTYM recommande, vous décidez." />
+    <PageHeader eyebrow="Aide" title="Guide d'utilisation" description="Mise en route en sept étapes. FLOWTYM recommande, vous décidez." />
     {STEPS.map((s) => (
       <Panel key={s.title} title={s.title} subtitle={`Écran : ${s.screen}`}>
         <div className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">{s.body}</div>

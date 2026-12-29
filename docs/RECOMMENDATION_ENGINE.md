@@ -308,4 +308,4 @@ Limites : la lecture relative ne dit pas si toute la période est faible ou fort
 
 **Effet sur le banc synthétique** (267 cellules, 89 nuits et 3 typologies) : 23 hausses, 55 baisses, 189 maintiens, contre aucun mouvement avant.
 
-**Conséquence.** Toute mesure du moteur faite entre `pricing_v3_5` et `pricing_v3_7` avec le carnet attendu fourni est à refaire. Le moteur reste non calibré.
+**Conséquence.** Toute mesure du moteur faite entre `pricing_v3_5` et `pricing_v3_7` avec le carnet attendu fourni est à refaire. L'observation Lighthouse ci-dessus ne le fournissait pas : relancée en `pricing_v3_8`, elle donne les mêmes résultats. La correction n'est donc couverte que par des tests synthétiques. Le moteur reste non calibré.

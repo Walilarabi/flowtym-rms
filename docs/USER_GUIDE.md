@@ -24,11 +24,11 @@ Renseignez le tarif plancher, le tarif plafond et la variation maximale par jour
 
 Conseil : renseignez une courbe de montée en charge (occupation attendue selon le délai avant l'arrivée). Sans elle, le moteur refuse d'interpréter une occupation basse loin de la date, par prudence.
 
-## 3. Chaque matin : le Flowboard
+## 3. Chaque matin : le Centre de commande
 
-Écran : **Flowboard** (page d'accueil).
+Écrans : **Centre de commande** (page d'accueil), **Alertes**, **Revenue Meeting**.
 
-Il rassemble les dates à surveiller (pickup inhabituel, écart concurrentiel, risque de sous-performance), les recommandations en attente, l'écart au budget et la fraîcheur de chaque source. Une source en retard est signalée en clair : ne décidez pas sur une donnée périmée.
+Il répond à trois questions : où en est l'hôtel, ce qui a changé, quoi faire aujourd'hui. La colonne « À traiter aujourd'hui » mène à l'écran concerné, sur la bonne période. La ligne du haut donne la date de chaque source : ne décidez pas sur une donnée périmée. Les alertes et la réunion hebdomadaire se préparent à partir des mêmes chiffres.
 
 ## 4. Décider
 
@@ -51,6 +51,12 @@ Grille par typologie et plan tarifaire (BAR, NRF, petit-déjeuner…) jusqu'à 6
 Écrans : **Analyse du marché · Veille Événementielle · Prévisions**.
 
 Un événement ne compte dans le moteur qu'une fois validé avec une source vérifiable (les liens issus d'une IA générative sont refusés). Les vacances scolaires et jours fériés viennent du calendrier officiel. Les prévisions ne descendent jamais sous ce qui est déjà réservé.
+
+## 7. Groupes, prévision et budget
+
+Écrans : **Groupes & déplacement**, **Prévision 365 jours**, **Budget & atterrissage**.
+
+Un groupe s'accepte sur ce qu'il rapporte une fois déduits les clients qu'il empêche de loger. La prévision donne une fourchette, pas une promesse. Le budget approuvé ne se modifie plus : créez une reprévision.
 
 ## Ce que FLOWTYM ne fait pas (encore)
 
