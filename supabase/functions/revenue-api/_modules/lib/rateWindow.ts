@@ -1,7 +1,7 @@
 /** Lecture groupée du calendrier tarifaire (RPC rate_calendar_window) et traduction vers les types purs. */
-import { cellKey, type CalendarPlan, type CalendarRoomType, type CellState, type RateBound, type RateLock, type RoomDifferential } from "../../_shared/rateCalendar.ts";
+import { addDays, cellKey, fillDerivedRates, type CalendarPlan, type CalendarRoomType, type CellState, type RateBound, type RateLock, type RoomDifferential } from "../../_shared/rateCalendar.ts";
 import { DEFAULT_SETTINGS, type ChannelCommission, type PlanSettings, type TaxSettings } from "../../_shared/ratePlanPricing.ts";
-import type { RatePlanRule } from "../../_shared/tariffRules.ts";
+import { currencyDecimals, type RatePlanRule } from "../../_shared/tariffRules.ts";
 import { dbError, ko, type HotelContext, type ModuleResult } from "../types.ts";
 
 const num = (v: unknown): number | null => v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
@@ -18,7 +18,7 @@ export type RateConfig = {
 };
 export type RateWindow = {
   config: RateConfig;
-  cells: Map<string, CellState & { updatedAt: string | null; origin: string | null }>;
+  cells: Map<string, CellState & { updatedAt?: string | null; origin?: string | null }>;
   observations: Map<string, { rate: number | null; status: string; at: string; source: string }>;
   previous: Map<string, { rate: number | null; at: string }>;
   recommendations: Map<string, { id: string; rate: number | null; current: number | null; confidence: number | null; quality: string; at: string; engine: string }>;
@@ -63,16 +63,11 @@ export function mapConfig(c: Row, hotel: { rate_floor: number | null; rate_ceili
 }
 export const settingsOf = (c: RateConfig, planId: string): StoredSettings => c.settings.get(planId) ?? { ...DEFAULT_SETTINGS, version: null, maxStayDefault: null };
 
-export async function loadRateConfig(ctx: Pick<HotelContext, "supabase" | "hotel">): Promise<{ ok: true; value: RateConfig } | { ok: false; result: ModuleResult }> {
-  const { data, error } = await ctx.supabase.rpc("rate_calendar_config", { p_hotel_id: ctx.hotel.id });
-  return error ? { ok: false, result: dbError(error, "Lecture des plans tarifaires") } : { ok: true, value: mapConfig(data, ctx.hotel) };
-}
-
 export async function loadRateWindow(
-  ctx: Pick<HotelContext, "supabase" | "hotel">, from: string, to: string, options: { planId?: string | null; roomTypeId?: string | null; market?: boolean } = {},
+  ctx: Pick<HotelContext, "supabase" | "hotel">, from: string, to: string, options: { roomTypeId?: string | null; market?: boolean } = {},
 ): Promise<{ ok: true; value: RateWindow } | { ok: false; result: ModuleResult }> {
   const { data, error } = await ctx.supabase.rpc("rate_calendar_window", {
-    p_hotel_id: ctx.hotel.id, p_from: from, p_to: to, p_rate_plan_id: options.planId ?? null, p_room_type_id: options.roomTypeId ?? null, p_market: options.market !== false,
+    p_hotel_id: ctx.hotel.id, p_from: from, p_to: to, p_rate_plan_id: null, p_room_type_id: options.roomTypeId ?? null, p_market: options.market !== false,
   });
   if (error) return { ok: false, result: dbError(error, "Lecture du calendrier tarifaire") };
   if (!data) return { ok: false, result: ko("Calendrier tarifaire illisible", 400) };
@@ -83,6 +78,9 @@ export async function loadRateWindow(
     cells.set(key, { entryRate, rate: entryRate ?? pms, source: entryRate !== null ? "flowtym" : pms !== null ? "pms" : null, minStay: num(e.min), maxStay: num(e.max), cta: !!e.cta, ctd: !!e.ctd, stop: !!e.stop, version: e.v, updatedAt: e.at, origin: e.origin });
   }
   for (const [key, o] of observations) if (!cells.has(key)) cells.set(key, { entryRate: null, rate: o.rate, source: o.rate === null ? null : "pms", minStay: null, maxStay: null, cta: false, ctd: false, stop: false, version: null, updatedAt: null, origin: null });
+  const config = mapConfig(data.config, ctx.hotel), dates: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) dates.push(d);
+  fillDerivedRates(cells, config.rules, config.plans, config.roomTypes.filter((r) => r.isActive && (!options.roomTypeId || r.id === options.roomTypeId)).map((r) => r.id), dates, currencyDecimals(ctx.hotel.currency));
   const overrides = new Map<string, Row>(data.overrides.map((o: Row) => [`${o.r}|${o.d}`, o]));
   const inventory: RateWindow["inventory"] = new Map(data.inventory.map((i: Row) => {
     const o = overrides.get(`${i.r}|${i.d}`);
@@ -90,7 +88,7 @@ export async function loadRateWindow(
     return [`${i.r}|${i.d}`, { capacity: o?.stop ? num(i.sellable) : num(o?.sellable) ?? num(i.sellable), sold: num(i.sold), at: i.at, source: i.src }];
   }));
   return { ok: true, value: {
-    config: mapConfig(data.config, ctx.hotel), cells, observations, inventory, competitors: data.competitors, events: data.events,
+    config, cells, observations, inventory, competitors: data.competitors, events: data.events,
     previous: new Map(data.previous.map((p: Row) => [cellKey(p.r, p.p, p.d), { rate: num(p.rate), at: p.at }])),
     recommendations: new Map(data.recommendations.map((r: Row) => [cellKey(r.r, r.p, r.d), { id: r.id, rate: num(r.rate), current: num(r.current), confidence: num(r.confidence), quality: r.quality, at: r.at, engine: r.engine }])),
   } };

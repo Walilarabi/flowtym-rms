@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  addDays, buildPublication, cellKey, copyOffsetDays, effectiveBounds, EMPTY_CELL, findLock, revenueHypothesis, simulateChanges, weekdayOf,
+  addDays, buildPublication, cellKey, copyOffsetDays, effectiveBounds, EMPTY_CELL, fillDerivedRates, findLock, revenueHypothesis, simulateChanges, weekdayOf,
   type CellState, type RateLock, type SimulationInput,
 } from "../../supabase/functions/revenue-api/_shared/rateCalendar.ts";
 import { applyRounding, currencyDecimals, expandDates, type RatePlanRule } from "./tariffRules";
@@ -150,4 +150,15 @@ test("publication : borne dépassée exclue, observation ancienne signalée, ide
     cells: [make("2027-03-10", 150, 140, "2027-01-09T12:00:00Z"), make("2027-03-11", 60, 140, "2027-01-09T12:00:00Z"), make("2027-03-12", 150, 140, "2027-01-02T00:00:00Z"), make("2027-03-13", 140, 140, "2027-01-09T00:00:00Z"), make("2026-12-01", 140, 100, null)] });
   assert.equal(p.ready, 2); assert.equal(p.excluded, 1); assert.equal(p.identical, 1); assert.equal(p.withWarnings, 1);
   assert.equal(p.lines[0].delta, 10); assert.equal(p.lines[0].info.length, 1);
+});
+
+test("un plan dérivé sans tarif est calculé pour l'affichage, sans écraser une saisie ni une validité", () => {
+  const cells = new Map([[cellKey("std", "bar", D), cell(100)], [cellKey("std", "nrf", "2027-03-11"), cell(77)], [cellKey("std", "bar", "2027-03-11"), cell(100)], [cellKey("std", "bar", "2027-03-12"), cell(100)]]);
+  const { rules } = base(), plans = [plan("bar"), plan("nrf"), plan("bb", { validTo: "2027-03-10" })];
+  fillDerivedRates(cells, [...rules].reverse(), plans, ["std", "sup"], [D, "2027-03-11"], 2);
+  assert.deepEqual([cells.get(cellKey("std", "nrf", D))!.rate, cells.get(cellKey("std", "nrf", D))!.source, cells.get(cellKey("std", "nrf", D))!.entryRate], [90, "derived", null]);
+  assert.equal(cells.get(cellKey("std", "bb", D))!.rate, 105); // calculé depuis NRF, lui-même calculé
+  assert.equal(cells.get(cellKey("std", "nrf", "2027-03-11"))!.rate, 77);
+  assert.equal(cells.has(cellKey("std", "bb", "2027-03-11")), false); // hors validité
+  assert.equal(cells.has(cellKey("sup", "nrf", D)), false); // pas de référence : rien n'est inventé
 });

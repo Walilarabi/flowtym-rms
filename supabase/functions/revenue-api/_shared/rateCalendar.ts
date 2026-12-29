@@ -10,7 +10,30 @@ const utc = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
 export const addDays = (iso: string, n: number) => new Date(utc(iso) + n * DAY).toISOString().slice(0, 10);
 export const dayGap = (a: string, b: string) => Math.round((utc(b) - utc(a)) / DAY);
 export const weekdayOf = (iso: string) => new Date(utc(iso)).getUTCDay();
-export const MAX_CHANGE_LINES = 3000;
+/** Un lot s'écrit dans une transaction courte : au-delà, la base risque de couper la requête. */
+export const MAX_CHANGE_LINES = 2000;
+
+/**
+ * Complète les plans dérivés sans tarif saisi ni observé par leur calcul depuis la référence.
+ * C'est un affichage (source « derived ») : rien n'est enregistré tant qu'un lot ne l'écrit pas.
+ */
+export function fillDerivedRates(cells: Map<string, CellState>, rules: RatePlanRule[], plans: CalendarPlan[], roomTypeIds: string[], dates: string[], decimals: number): void {
+  const planById = new Map(plans.map((p) => [p.id, p])), ruleById = new Map(rules.map((r) => [r.ratePlanId, r]));
+  const depth = (id: string, seen = 0): number => { const r = ruleById.get(id); return !r?.referenceRatePlanId || seen > 20 ? seen : depth(r.referenceRatePlanId, seen + 1); };
+  const ordered = rules.filter(isAutoDerived).sort((a, b) => depth(a.ratePlanId) - depth(b.ratePlanId));
+  for (const rule of ordered) for (const room of roomTypeIds) {
+    const plan = planById.get(rule.ratePlanId);
+    if (!plan || (plan.roomTypeId !== null && plan.roomTypeId !== room)) continue;
+    for (const d of dates) {
+      if ((plan.validFrom && d < plan.validFrom) || (plan.validTo && d > plan.validTo)) continue;
+      const key = cellKey(room, rule.ratePlanId, d), cell = cells.get(key);
+      if (cell && cell.rate !== null) continue;
+      const parent = cells.get(cellKey(room, rule.referenceRatePlanId as string, d))?.rate;
+      const res = parent ? computeDerivedRate(parent, rule, decimals) : null;
+      if (res?.ok) cells.set(key, { ...(cell ?? EMPTY_CELL), rate: res.rate, source: "derived" });
+    }
+  }
+}
 
 export type RateLock = { id: string; roomTypeId: string | null; ratePlanId: string | null; stayFrom: string; stayTo: string; weekdays: number[]; reason: string; expiresOn: string | null; createdAt?: string };
 export type RateBound = { id: string; roomTypeId: string | null; stayFrom: string | null; stayTo: string | null; floor: number | null; ceiling: number | null; label: string };
@@ -20,9 +43,9 @@ export type RoomDifferential = { roomTypeId: string; referenceRoomTypeId: string
 export type CellState = {
   /** Tarif saisi dans Flowtym ; null = la cellule n'a pas de tarif Flowtym. */
   entryRate: number | null;
-  /** Tarif affiché : Flowtym, sinon dernier tarif observé dans le PMS. */
+  /** Tarif affiché : Flowtym, sinon dernier tarif observé dans le PMS, sinon calcul du plan dérivé. */
   rate: number | null;
-  source: "flowtym" | "pms" | null;
+  source: "flowtym" | "pms" | "derived" | null;
   minStay: number | null; maxStay: number | null; cta: boolean; ctd: boolean; stop: boolean;
   version: number | null;
 };

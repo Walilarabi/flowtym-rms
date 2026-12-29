@@ -114,7 +114,7 @@ create table public.hotel_rate_change_sets (
   constraint hotel_rate_change_sets_undo_fk foreign key (undo_of, hotel_id) references public.hotel_rate_change_sets(id, hotel_id) on delete cascade,
   constraint hotel_rate_change_sets_kind_check check (kind in ('edit','recommendation','undo') and (kind = 'undo') = (undo_of is not null)),
   constraint hotel_rate_change_sets_status_check check (status in ('simulated','applied') and (status = 'applied') = (applied_at is not null) and (applied_at is null) = (applied_by is null)),
-  constraint hotel_rate_change_sets_lines_check check (jsonb_typeof(lines) = 'array' and jsonb_array_length(lines) <= 3000),
+  constraint hotel_rate_change_sets_lines_check check (jsonb_typeof(lines) = 'array' and jsonb_array_length(lines) <= 2000),
   constraint hotel_rate_change_sets_reason_check check (reason_text is null or char_length(reason_text) <= 500)
 );
 create unique index hotel_rate_change_sets_single_undo_idx on public.hotel_rate_change_sets (undo_of) where undo_of is not null;
@@ -331,19 +331,6 @@ create trigger hotel_rate_change_sets_guard before update on public.hotel_rate_c
 -- ---------------------------------------------------------------------------
 -- 8. Garde des cellules tarifaires : verrous et bornes, quel que soit le chemin d'écriture
 -- ---------------------------------------------------------------------------
-create or replace function flowtym_private.effective_rate_bounds(p_hotel uuid, p_room uuid, p_date date)
-returns table (floor_amount numeric, ceiling_amount numeric)
-language sql stable security invoker set search_path = pg_catalog, public, flowtym_private as $$
-  select max(b.f), min(b.c) from (
-    select h.rate_floor as f, h.rate_ceiling as c from public.hotels h where h.id = p_hotel
-    union all
-    select x.floor_amount, x.ceiling_amount from public.hotel_rate_bounds x
-     where x.hotel_id = p_hotel and x.is_active and (x.room_type_id is null or x.room_type_id = p_room)
-       and (x.stay_from is null or p_date between x.stay_from and x.stay_to)
-  ) b;
-$$;
-grant execute on function flowtym_private.effective_rate_bounds(uuid, uuid, date) to authenticated, service_role;
-
 create or replace function flowtym_private.guard_rate_calendar_entry() returns trigger
 language plpgsql security invoker set search_path = pg_catalog, public, flowtym_private as $$
 declare
@@ -372,7 +359,11 @@ begin
   end if;
   if tg_op = 'DELETE' then return old; end if;
   if new.rate_amount is not null and (tg_op = 'INSERT' or new.rate_amount is distinct from old.rate_amount) then
-    select b.floor_amount, b.ceiling_amount into v_floor, v_ceiling from flowtym_private.effective_rate_bounds(new.hotel_id, new.room_type_id, new.stay_date) b;
+    -- Requêtes écrites ici plutôt que dans une fonction SQL : leur plan est réutilisé d'une ligne à l'autre.
+    select max(x.floor_amount), min(x.ceiling_amount) into v_floor, v_ceiling from public.hotel_rate_bounds x
+     where x.hotel_id = new.hotel_id and x.is_active and (x.room_type_id is null or x.room_type_id = new.room_type_id)
+       and (x.stay_from is null or new.stay_date between x.stay_from and x.stay_to);
+    select greatest(v_floor, h.rate_floor), least(v_ceiling, h.rate_ceiling) into v_floor, v_ceiling from public.hotels h where h.id = new.hotel_id;
     if new.rate_amount < v_floor then
       raise exception 'Tarif % sous le plancher % pour la nuit du %.', new.rate_amount, v_floor, to_char(new.stay_date, 'DD/MM/YYYY') using errcode = 'P0001', hint = 'RATE_BELOW_FLOOR';
     elsif new.rate_amount > v_ceiling then
@@ -726,6 +717,6 @@ begin
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;
 end $$;
-revoke all on function flowtym_private.effective_rate_bounds(uuid, uuid, date), flowtym_private.rate_config_fingerprint(uuid) from public, anon;
+revoke all on function flowtym_private.rate_config_fingerprint(uuid) from public, anon;
 
 commit;
