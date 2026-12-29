@@ -35,12 +35,15 @@ const sourcesOf = (f: DemandForecast, p: NightlyPosition) => ({
 
 async function live(ctx: HotelContext): Promise<ModuleResult> {
   const today = hotelToday(ctx.now(), ctx.hotel.timezone), max = shiftDate(today, MAX_LEAD);
-  const from = ctx.searchParams.get("from") ?? today, to = ctx.searchParams.get("to") ?? shiftDate(from, 29);
+  // `days` évite au navigateur de deviner la date de l'hôtel (fuseau) ; from/to pour une période choisie.
+  const days = Number(ctx.searchParams.get("days") ?? 30);
+  if (!Number.isInteger(days) || days < 1 || days > MAX_LEAD + 1) return ko("Le paramètre days va de 1 à 366");
+  const from = ctx.searchParams.get("from") ?? today, to = ctx.searchParams.get("to") ?? shiftDate(from, days - 1);
   if (!isIsoDate(from) || !isIsoDate(to) || from > to) return ko("Dates from et to invalides");
   if (from < today || to > max) return ko(`La prévision va d'aujourd'hui (${today}) au ${max}`, 400, { code: "OUT_OF_HORIZON", min: today, max });
   const r = await loadDemandForecast(ctx, from, to);
   if (!r.ok) return r.result;
-  const rows = toRows(r.value, r.position), unavailable = [...r.position.unavailable], through = r.value.historyThrough;
+  const rows = toRows(r.value, r.position), unavailable = r.position.unavailable.filter((u) => !u.field.startsWith("remontée")), through = r.value.historyThrough;
   if (through && daysBetween(through, today) > 7) unavailable.unshift({ field: "historique", reason: `Dernière nuit réalisée importée : ${through}. Les nuits suivantes manquent : le niveau récent de la demande est mal connu.` });
   return ok({
     from, to, today, asOf: ctx.now().toISOString(), nature: "forecast", currency: ctx.hotel.currency, canManage: isManager(ctx.profile),
