@@ -160,7 +160,7 @@ pas comme ligne (non expliqué).
 manquante » était simplement vide sur les 28 nuits, ni bloquée ni absente. Base 45 confirmée.
 Règle de l'exploitant : TO = (45 − Libres) ÷ 45 ; une chambre bloquée durablement sort du dénominateur.
 Lignes fictives (« FICT ») : toujours ignorées, consigne de l'exploitant du 29/12/2026 ; ce sont des
-réservations douteuses saisies par erreur. Cela répond à la question laissée ouverte plus bas.
+réservations douteuses que l'exploitant y descend lui-même après saisie : un tri volontaire, donc un signal fiable. Cela répond à la question laissée ouverte plus bas.
 « TRAVAUX » est compté comme occupé par Topsys : à retirer des chambres occupées et du dénominateur.
 
 **Lecture.** Faite hors produit, en local, par les coordonnées des caractères du PDF (colonnes
