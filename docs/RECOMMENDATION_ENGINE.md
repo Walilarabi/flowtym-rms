@@ -1,10 +1,10 @@
 # FLOWTYM RMS — Moteur de recommandation tarifaire
 
-Version : `pricing_v3_7_room_type` (29/12/2026, lecture de la demande marché et règle de baisse, voir la dernière section), sur la base de `pricing_v3_5_room_type` (12/12/2026) : durcissement après revue critique et tests par propriétés (§0 et §11), carnet attendu en garde-fou, propositions de restriction de séjour (§12), protocole de calibration (§13), démarrage sans historique (§14). **Toujours validé sur données synthétiques seulement : plus solide, pas plus juste.**
+Version : `pricing_v3_8_room_type` (29/12/2026, lecture de la demande marché et règle de baisse, voir la dernière section), sur la base de `pricing_v3_5_room_type` (12/12/2026) : durcissement après revue critique et tests par propriétés (§0 et §11), carnet attendu en garde-fou, propositions de restriction de séjour (§12), protocole de calibration (§13), démarrage sans historique (§14). **Toujours validé sur données synthétiques seulement : plus solide, pas plus juste.**
 Précédente : `pricing_v3_4_room_type` (11/12/2026) : un carnet supérieur à la capacité de la typologie ou de l'hôtel est un conflit d'inventaire (maintien, motif `otb_exceeds_capacity`), constaté sur l'export D-EDGE réel (`REAL_EXPORTS_VALIDATION.md`). Précédente : `pricing_v3_3_room_type` (11/12/2026) : garde de hiérarchie entre typologies (§5, point 7). Précédente : `pricing_v3_2_room_type` (11/12/2026) : signal événement revu, voir `EVENT_INTELLIGENCE.md` §4 (un événement ne baisse jamais la demande, fenêtre d'impact, exclusions, veille périmée) et contexte calendrier officiel en preuve, de poids 0. Précédente : `pricing_v3_1_room_type`, qui remplaçait `pricing_v3_room_type` (ajout du repli « hôtel entier » et des données importées, voir `IMPORTED_DATA_IN_ENGINE.md`), lui-même successeur de `pricing_v2_room_type`.
 Code : `supabase/functions/revenue-api/_shared/pricingEngine.ts` (moteur pur) et `roomTypeRecommendationEngine.ts` (score et garde-fous), appelés par la route `POST /hotels/{id}/recommendations-v2-generate` de l'Edge Function `revenue-api`.
 Indicateurs utilisés : `docs/KPI_DICTIONARY.md`.
-Stratégies tarifaires (objectif, garde-fous) : même moteur, version `pricing_v3_7_strategy` sur les seules cellules où une stratégie est active ; voir `PRICING_ENGINE.md`.
+Stratégies tarifaires (objectif, garde-fous) : même moteur, version `pricing_v3_8_strategy` sur les seules cellules où une stratégie est active ; voir `PRICING_ENGINE.md`.
 
 ## 0. Revue critique du 12/12/2026 : ce qui était faux, ce qui reste hypothèse
 
@@ -297,3 +297,15 @@ Trois faiblesses constatées avec `pricing_v3_5`, et leur correction dans `prici
 3. **L'indice s'arrête à 60 jours.** Sa disparition faisait remonter le score. L'effet est réduit par la correction 1, puisque l'indice est neutre en moyenne ; il n'est pas annulé.
 
 Limites : la lecture relative ne dit pas si toute la période est faible ou forte, seulement si une nuit se distingue de ses voisines. La fenêtre et le minimum de nuits sont des choix, pas des valeurs calibrées. Une vraie référence par saison et par délai demandera des relevés conservés sur un an.
+
+## Correctif `pricing_v3_8` (29/12/2026) : le garde-fou du carnet attendu annulait tout mouvement
+
+**Défaut**, présent depuis `pricing_v3_5`. Pour ne jamais être plus agressif que la lecture brute, le garde-fou recalcule la décision sans correction du carnet. Les signaux de cette lecture brute étaient figés avant le calcul de la concurrence, de la demande marché et des événements. Il n'y restait que l'occupation et le pickup, soit une seule famille de sources : elle concluait toujours « données insuffisantes ». Dès que le garde-fou s'appliquait, la recommandation devenait donc un maintien `HOLD_PHANTOM_BOOKINGS`, même quand le carnet attendu était égal au carnet réservé.
+
+**Pourquoi les tests ne l'ont pas vu.** Le test P12 vérifie que le garde-fou n'est jamais plus agressif. Un moteur qui ne bouge jamais satisfait cette règle. Le défaut a été vu en lisant les recommandations du banc d'essai : aucune hausse ni baisse sur 90 nuits.
+
+**Correction.** Seuls l'occupation et le pickup sont repris de la lecture brute, les autres signaux sont ceux de la nuit. Quand la lecture brute maintient déjà, son motif est conservé ; `HOLD_PHANTOM_BOOKINGS` est réservé aux lectures de sens opposés. Le test « P12 bis » exige qu'un carnet attendu égal au carnet réservé donne exactement la décision sans garde-fou.
+
+**Effet sur le banc synthétique** (267 cellules, 89 nuits et 3 typologies) : 23 hausses, 55 baisses, 189 maintiens, contre aucun mouvement avant.
+
+**Conséquence.** Toute mesure du moteur faite entre `pricing_v3_5` et `pricing_v3_7` avec le carnet attendu fourni est à refaire. Le moteur reste non calibré.

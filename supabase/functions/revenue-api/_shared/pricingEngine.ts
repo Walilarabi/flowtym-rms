@@ -1,5 +1,5 @@
 /**
- * FLOWTYM RMS — moteur de recommandation tarifaire (pricing_v3_7_room_type).
+ * FLOWTYM RMS — moteur de recommandation tarifaire (pricing_v3_8_room_type).
  *
  * Fonction pure : elle ne lit ni la base ni l'horloge. L'Edge Function charge
  * les données, appelle `generateRoomTypeRecommendations` avec un instant
@@ -31,9 +31,9 @@ import { residualForRoomType, type Economics, type ElasticityRange, type ImpactC
 import { chooseStrategyPrice, type EffectiveStrategy, type StrategyChoice } from "./pricingStrategy.ts";
 
 /** v3.2 : signal événementiel recalé (jamais baissier), fenêtre d'impact, exclusions datées, contexte calendaire. */
-export const ENGINE_VERSION = "pricing_v3_7_room_type";
+export const ENGINE_VERSION = "pricing_v3_8_room_type";
 /** Version portée par une cellule seulement quand une stratégie est active ; sans stratégie, rien ne change (docs/PRICING_ENGINE.md §2). */
-export const STRATEGY_ENGINE_VERSION = "pricing_v3_7_strategy";
+export const STRATEGY_ENGINE_VERSION = "pricing_v3_8_strategy";
 export const SIGNAL_KEYS: RoomTypeSignalKey[] = ["occupancy", "pickup", "event", "compset", "market_demand"];
 export type PickupWindowKey = "24h" | "3d" | "7d";
 const PICKUP_WINDOWS: PickupWindowKey[] = ["24h", "3d", "7d"];
@@ -1135,9 +1135,24 @@ export function generateRoomTypeRecommendations(input: EngineInput, config: Pric
       // éloignée du tarif actuel ; des sens opposés donnent un maintien.
       let phantomHeld = false;
       if (phantomGuard?.applied) {
-        const unguarded = buildRoomTypeRecommendation({ ...decisionInput, signals: unguardedSignalValues }, decisionConfig);
+        const unguarded = buildRoomTypeRecommendation({
+          ...decisionInput,
+          // unguardedSignalValues est figé avant le calcul de la concurrence, de la demande marché et de
+          // l'événement : seuls l'occupation et le pickup y sont à reprendre. Lire le reste ici ferait
+          // toujours conclure « données insuffisantes » et annulerait tout mouvement.
+          signals: {
+            ...Object.fromEntries(SIGNAL_KEYS.map((k) => [k, signals[k].value])) as Record<RoomTypeSignalKey, number | null>,
+            occupancy: unguardedSignalValues.occupancy,
+            pickup: unguardedSignalValues.pickup,
+          },
+        }, decisionConfig);
         const g = decision.deltaAmount, u = unguarded.deltaAmount;
-        if (g !== 0 && (u === 0 || Math.sign(g) !== Math.sign(u))) {
+        if (g !== 0 && u === 0) {
+          // La lecture brute maintient déjà : on garde ce maintien et son motif. Aucun signal n'a
+          // changé de sens, il n'y a donc pas d'arbitrage à demander pour carnet douteux.
+          // La couverture reste celle, plus basse, du carnet attendu.
+          decision = { ...unguarded, confidenceScore: Math.min(unguarded.confidenceScore, decision.confidenceScore) };
+        } else if (g !== 0 && Math.sign(g) !== Math.sign(u)) {
           phantomHeld = true;
           decision = { ...decision, sufficient: false, requestedPct: 0, suggestedBar: current, deltaAmount: 0, deltaPct: 0, strategyCode: "HOLD_PHANTOM_BOOKINGS" };
         } else if (Math.abs(u) < Math.abs(g)) {
