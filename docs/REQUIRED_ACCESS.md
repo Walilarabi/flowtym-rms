@@ -6,6 +6,7 @@ Rien de cette liste n'a été contourné. Ne jamais écrire un secret ici.
 
 | Sujet | Pourquoi | Bloque |
 |---|---|---|
+| Rétablir GitHub Actions (réglage du compte GitHub) | Les contrôles automatiques ne démarrent pas sur cette branche | Preuve indépendante des tests |
 | Créer une préproduction Supabase, ou appliquer les migrations sur une base désignée | Rien n'a été vérifié hors du banc local | Tout le reste |
 | Activer TOTP, couper l'inscription libre, activer le contrôle des mots de passe compromis | Les actions sensibles exigent un second facteur | Administration |
 | Utiliser des données réelles d'un hôtel pilote, hors du dépôt | Calibrer moteur et prévision | Toute promesse de résultat |

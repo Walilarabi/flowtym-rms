@@ -15,6 +15,8 @@ Mesurés sur le banc local, données synthétiques. Historique antérieur : `TES
 
 Sous dix navigateurs simultanés sur la même machine, « Centre de commande » et « Portefeuille » dépassent 20 s : signe d'une charge serveur à réduire avant plusieurs clients.
 
+**Contrôles GitHub : non exécutés** sur cette branche, le service refuse de les démarrer (voir `REQUIRED_ACCESS.md`). Tous les résultats ci-dessus viennent du poste de développement ; `npm audit` et la version corrigée de SheetJS n'y ont pas été vérifiés.
+
 ## Prévision, rejeu sur cinq hôtels synthétiques
 
 | Horizon | Écart moyen pondéré (WAPE) |
