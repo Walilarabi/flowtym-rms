@@ -155,6 +155,12 @@ sans valeur exploitable. Aucune référence de réservation, aucun canal, aucun 
 « Libres » vaut 45 − chambres typées occupées sur les 28 nuits : une chambre du parc n'apparaît
 pas comme ligne (non expliqué).
 
+**Correction du 29/12/2026.** Le planning imprime 45 chambres réelles (0101 à 0708) et 45 lignes fictives
+(0001 à 0045). Le type n'est imprimé que si la ligne porte une occupation sur la période : la « 45e chambre
+manquante » était simplement vide sur les 28 nuits, ni bloquée ni absente. Base 45 confirmée.
+Règle de l'exploitant : TO = (45 − Libres) ÷ 45 ; une chambre bloquée durablement sort du dénominateur.
+« TRAVAUX » est compté comme occupé par Topsys : à retirer des chambres occupées et du dénominateur.
+
 **Lecture.** Faite hors produit, en local, par les coordonnées des caractères du PDF (colonnes
 de dates à pas constant). Contrôle interne : chambres typées occupées = 45 − « Libres » sur les
 **28 nuits sur 28**. Agrégats seulement.
