@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { evaluateGuardrails, parseGuardrails, type Guardrails, type ProposedChange, type RateChange } from '../../supabase/functions/revenue-api/_shared/automationGuardrails.ts';
+import { defaultGuardrails, evaluateGuardrails, parseGuardrails, type Guardrails, type ProposedChange, type RateChange } from '../../supabase/functions/revenue-api/_shared/automationGuardrails.ts';
 import { rollbackRun, simulateRun, type RunCandidate } from '../../supabase/functions/revenue-api/_shared/automationRunner.ts';
 
 const NOW = '2027-03-01T10:00:00.000Z';
@@ -131,4 +131,10 @@ test('retour arrière : exact, et prudent si le canal a changé depuis', () => {
   assert.equal(partial.status, 'rollback_partial');
   assert.equal(partial.channel.get('a'), 170, 'un tarif modifié depuis ne doit pas être écrasé');
   assert.equal(partial.channel.get('c'), 150);
+});
+
+test("garde-fous relus de la base : l'ordre des clés ne change pas la comparaison", () => {
+  const base = { ...defaultGuardrails(80, 300), lockedPeriods: [{ from: "2027-01-05", to: "2027-01-06", label: "x" }], sensitiveDates: [{ date: "2027-01-08", label: "y" }] };
+  const jsonb = { ...Object.fromEntries(Object.entries(base).reverse()), lockedPeriods: [{ to: "2027-01-06", from: "2027-01-05", label: "x" }], sensitiveDates: [{ label: "y", date: "2027-01-08" }] };
+  assert.equal(JSON.stringify(parseGuardrails(jsonb)), JSON.stringify(parseGuardrails(base)));
 });

@@ -35,7 +35,7 @@ async function overview(ctx: HotelContext): Promise<ModuleResult> {
     // deno-lint-ignore no-explicit-any
     runs: runs.data.map((x: any) => ({ ...x, actorName: nameOf(team, x.actor_user_id), rolledBack: undone.has(x.id) })),
     // deno-lint-ignore no-explicit-any
-    events: events.data.map((e: any) => ({ ...e, actorName: nameOf(team, e.actor_user_id) })), simulatedRates: sim.count ?? 0, canManage: isManager(ctx.profile), aal: ctx.aal,
+    events: events.data.map((e: any) => ({ ...e, actorName: nameOf(team, e.actor_user_id) })), simulatedRates: sim.count ?? 0, canManage: isManager(ctx.profile), aal: ctx.aal, currency: ctx.hotel.currency.trim(),
   });
 }
 
@@ -136,7 +136,9 @@ async function acceptRun(ctx: HotelContext, id: string): Promise<ModuleResult> {
   if (error) return dbError(error, "Lecture de l'exécution");
   if (!run || run.kind !== "run") return ko("Simulation introuvable pour cet hôtel", 404);
   if (run.status !== "completed" || ctx.now().getTime() - Date.parse(run.created_at) > 4 * 3_600_000) return ko("Simulation annulée ou de plus de 4 heures : relancez-la avant de valider", 422);
-  if (Object.entries(parsed.value).some(([k, v]) => JSON.stringify(run.guardrails[k]) !== JSON.stringify(v))) return ko("Les garde-fous ont changé depuis cette simulation : relancez-la", 422);
+  // Relus par le même analyseur : jsonb ne conserve pas l'ordre des clés.
+  const used = parseGuardrails(run.guardrails);
+  if (!used.ok || JSON.stringify(used.value) !== JSON.stringify(parsed.value)) return ko("Les garde-fous ont changé depuis cette simulation : relancez-la", 422);
   const items = (await readRows("Journal", () => supabase.from("hotel_automation_run_items").select("id,recommendation_id,proposed_rate,previous_rate,outcome").eq("hotel_id", hotel.id).eq("run_id", id).order("id"))).filter((i) => b.itemIds.includes(i.id));
   const ids = items.filter((i) => i.outcome === "would_apply" && i.recommendation_id).map((i) => i.recommendation_id);
   const current = new Map((ids.length ? await readRows("Recommandations", () => supabase.from("daily_rate_intelligence").select("id,suggested_bar,current_bar,recommendation_status").eq("hotel_id", hotel.id).in("id", ids).order("id")) : []).map((r) => [r.id, r]));
@@ -184,7 +186,7 @@ export const automationModule: HotelModule = async (ctx) => {
       if (b.mode === "autopilot" && ctx.aal !== "aal2") return MFA_REQUIRED;
       const { data, error } = await supabase.rpc("set_automation_mode", { p_hotel_id: hotel.id, p_mode: b.mode, p_version: Number(b.version ?? 0), p_confirmation: typeof b.confirmation === "string" ? b.confirmation : null });
       if (error) return rpcError(error, "Changement de mode");
-      return data.changed ? ok({ mode: data.mode }) : ko("Activation refusée : prérequis manquants", 422, { code: "AUTOPILOT_PREREQUISITES_MISSING", missing: data.missing });
+      return data.changed ? ok({ mode: data.mode }) : ko(`Activation refusée. Il manque : ${data.missing.map((m: { label: string }) => m.label).join(" ; ")}`, 422, { code: "AUTOPILOT_PREREQUISITES_MISSING", missing: data.missing });
     }
     if (path === "simulate") return ["none", "rejected", "wrong_value"].includes(b.fault ?? "none") ? await simulate(ctx, b.fault ?? "none") : ko("Incident simulé inconnu");
     if (path === "simulated-channel/reset") {
