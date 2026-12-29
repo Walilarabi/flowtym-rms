@@ -919,7 +919,7 @@ export const MarketCalendarView: React.FC<MarketCalendarViewProps> = ({
               {totalForte} <span className="text-xs font-semibold text-rose-700">jours</span>
             </div>
             <div className="text-[11px] text-rose-700 mt-1">
-              Hausse ADR requise (+25% à +45%) · Min stay 3 nuits
+              Remplissage ou événement au-dessus de 80
             </div>
           </div>
 
@@ -943,7 +943,7 @@ export const MarketCalendarView: React.FC<MarketCalendarViewProps> = ({
               {totalMoyenne} <span className="text-xs font-semibold text-amber-700">jours</span>
             </div>
             <div className="text-[11px] text-amber-700 mt-1">
-              Pilotage actif du pickup · ADR +10% à +20%
+              Entre 55 et 80 : remontée à suivre
             </div>
           </div>
 
@@ -967,7 +967,7 @@ export const MarketCalendarView: React.FC<MarketCalendarViewProps> = ({
               {totalFaible} <span className="text-xs font-semibold text-emerald-700">jours</span>
             </div>
             <div className="text-[11px] text-emerald-700 mt-1">
-              Actions commerciales · Packages & Annulation libre
+              Sous 55, ou nuit sans donnée classée à part
             </div>
           </div>
 
@@ -1068,9 +1068,6 @@ export const MarketCalendarView: React.FC<MarketCalendarViewProps> = ({
               </span>
               <h2 className="text-base font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
                 Courbe d'Évolution de la Demande & Pics de Tension
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                  Recharts Analytics
-                </span>
               </h2>
             </div>
             <p className="text-xs text-slate-500">
@@ -1553,7 +1550,7 @@ export const MarketCalendarView: React.FC<MarketCalendarViewProps> = ({
                   </span>
                 </div>
                 <p className="text-xs text-rose-900/80 mt-0.5">
-                  Pics de tension identifiés avec saturation prévisionnelle de la capacité hôtelière. Décision immédiate recommandée : fermeture des tarifs promotionnels (OTA), hausse de l'ADR (+25% à +45%) et application d'un séjour minimum (MinLOS 2-3 nuits).
+                  Dates dont le remplissage ou l'événement validé dépasse le seuil. Le prix et les restrictions se décident dans Décisions RM et Stratégies & restrictions, à partir du calcul du moteur.
                 </p>
               </div>
             </div>

@@ -140,12 +140,6 @@ export const SourcesCoverageView: React.FC<SourcesCoverageViewProps> = ({
               badge: 'Sans API',
             },
             {
-              id: 'crawler',
-              label: 'Scraper & Robot Crawler 2027',
-              icon: Globe,
-              badge: `${paris2027Events.length} événements`,
-            },
-            {
               id: 'sources_list',
               label: `Répertoire des Sources (${allSources.length})`,
               icon: Database,

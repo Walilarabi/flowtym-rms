@@ -33,7 +33,6 @@ export type NavItem = { id: NavTab; label: string; icon: Icon };
 export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   { title: 'Piloter', items: [
     { id: 'command', label: 'Centre de commande', icon: Command },
-    { id: 'flowboard', label: 'Flowboard', icon: LayoutGrid },
     { id: 'alerts', label: 'Alertes', icon: BellRing },
     { id: 'meetings', label: 'Revenue Meeting', icon: UsersRound },
     { id: 'portfolio', label: 'Portefeuille', icon: Building2 },
@@ -42,13 +41,11 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     { id: 'opportunities', label: 'Décisions RM', icon: ClipboardCheck },
     { id: 'ratecalendar', label: 'Calendrier tarifaire', icon: CalendarDays },
     { id: 'planning', label: 'Planning tarifaire', icon: CalendarRange },
-    { id: 'pricing', label: 'Pricing Intelligent', icon: SlidersHorizontal },
     { id: 'strategies', label: 'Stratégies & restrictions', icon: Target },
     { id: 'groups', label: 'Groupes & déplacement', icon: Handshake },
   ] },
   { title: 'Prévoir', items: [
     { id: 'forecasting', label: 'Prévision 365 jours', icon: LineChart },
-    { id: 'forecast', label: 'Demande & événements', icon: TrendingUp },
     { id: 'budgets', label: 'Budget & atterrissage', icon: PiggyBank },
     { id: 'reports', label: 'Rapports', icon: FileText },
   ] },
@@ -60,11 +57,17 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   { title: 'Données', items: [
     { id: 'sources', label: 'Données & Inventaire', icon: Database },
     { id: 'connectors', label: 'Connecteurs PMS / CM', icon: Cable },
-    { id: 'connectivity', label: 'Connectivité', icon: Zap },
   ] },
   { title: 'Assistance', items: [
     { id: 'assistant', label: 'Assistant RMS', icon: MessageSquareText },
     { id: 'automation', label: 'Automatisation', icon: Bot },
+  ] },
+  // Écrans d'origine, conservés : chacun a un remplaçant plus complet plus haut dans le menu.
+  { title: 'Écrans d’origine', items: [
+    { id: 'flowboard', label: 'Flowboard', icon: LayoutGrid },
+    { id: 'pricing', label: 'Pricing Intelligent', icon: SlidersHorizontal },
+    { id: 'forecast', label: 'Demande & événements', icon: TrendingUp },
+    { id: 'connectivity', label: 'Connectivité', icon: Zap },
   ] },
   { title: 'Compte', items: [
     { id: 'settings', label: 'Paramètres & Profil', icon: Users },

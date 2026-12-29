@@ -97,7 +97,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-40 h-[60px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-800 px-4 sm:px-6 flex items-center transition-colors">
+    <header className={`sticky top-0 z-40 h-[60px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-800 px-4 sm:px-6 flex items-center transition-[margin] duration-200 motion-reduce:transition-none ${sidebarMode === 'full' ? 'lg:ml-60' : sidebarMode === 'compact' ? 'lg:ml-16' : ''}`}>
       <div className="flex items-center justify-between gap-4 w-full">
         {/* Left: Brand Identity + Mobile & Desktop Sidebar Toggles */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -137,12 +137,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </button>
           )}
-          <div className="w-9 h-9 rounded-xl bg-violet-600 flex items-center justify-center text-white shadow-sm shadow-violet-200 dark:shadow-none">
+          <div className={`w-9 h-9 rounded-xl bg-violet-600 flex items-center justify-center text-white ${sidebarMode === 'hidden' ? '' : 'lg:hidden'}`}>
             <div className="w-4 h-4 rounded-full border-2 border-white flex items-center justify-center">
               <div className="w-1.5 h-1.5 rounded-full bg-white/95" />
             </div>
           </div>
-          <div className="hidden sm:block">
+          <div className={`hidden sm:block ${sidebarMode === 'hidden' ? '' : 'lg:hidden'}`}>
             <div className="flex items-center gap-2">
               <span className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100">Flowtym</span>
               <span className="text-xs font-semibold px-2 py-0.5 rounded bg-violet-100/70 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 border border-transparent dark:border-violet-800/60">

@@ -143,7 +143,7 @@ export function exportMarketDemandReportPDF({
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(6.5);
   doc.setTextColor(159, 18, 57);
-  doc.text('Tension max · Hausse ADR +25% à +50%', marginX + 3, currentY + 14);
+  doc.text('Indice de 80 et plus', marginX + 3, currentY + 14);
 
   // KPI 2: Demande Moyenne
   const kpi2X = marginX + kpiWidth + 3;
@@ -160,7 +160,7 @@ export function exportMarketDemandReportPDF({
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(6.5);
   doc.setTextColor(120, 53, 15);
-  doc.text('Pickup soutenu · Ajustement ADR +15%', kpi2X + 3, currentY + 14);
+  doc.text('Indice de 55 à 80', kpi2X + 3, currentY + 14);
 
   // KPI 3: Faible Demande
   const kpi3X = kpi2X + kpiWidth + 3;
