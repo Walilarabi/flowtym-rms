@@ -245,6 +245,8 @@ export const PricingConfigForm: React.FC<Props> = ({ value, onChange, ratePlans,
               <option value="">Non configuré</option>
               {marketContexts.map((c) => <option key={JSON.stringify(c)} value={JSON.stringify(c)}>{c.sourceChannel} · {c.los} nuit(s) · {c.guests} personne(s)</option>)}
             </select>
+            <div className="mt-3 max-w-56">{num({ label: 'Niveau habituel de l’indice', value: cfg.market_demand_neutral, onChange: (v) => set('market_demand_neutral', v), suffix: '/ 100', min: 5 })}</div>
+            <p className="mt-1 text-[11px] leading-snug text-slate-500">Valeur médiane de l’indice pour votre hôtel sur une saison complète. Sans elle, le moteur ignore ce signal : l’indice du fournisseur n’est pas centré sur 50.</p>
             {marketContexts.length === 0 && <p className="mt-2 text-[11px] text-amber-700 dark:text-amber-300">Aucun relevé de demande marché importé.</p>}
           </Section>
         </div>

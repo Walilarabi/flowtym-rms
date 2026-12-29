@@ -33,7 +33,7 @@ const cfgRes = parsePricingConfig({
   pickup_window_weights: { "24h": 1, "3d": 1, "7d": 1 }, pickup_scale_pct_of_capacity: { "24h": 10, "3d": 20, "7d": 30 },
   minimum_sources: 2, minimum_weight_coverage_pct: 50, compset_los: 1, compset_pos: 1, minimum_compset_hotels: 3,
   compset_gap_scale_pct: 20, compset_room_type: "standard", compset_rate_plan: "bar", compset_channel: "brand",
-  market_demand_source_channel: "brand", market_demand_los: 1, market_demand_guests: 2,
+  market_demand_source_channel: "brand", market_demand_los: 1, market_demand_guests: 2, market_demand_neutral: 50,
   occupancy_pace_curve: [{ lead_days: 0, expected_occupancy_pct: 85 }, { lead_days: 30, expected_occupancy_pct: 50 }, { lead_days: 365, expected_occupancy_pct: 0 }],
 }, { floor: 50, ceiling: 900, maxChangePct: 15 });
 if (!cfgRes.ok) throw new Error(cfgRes.error);
